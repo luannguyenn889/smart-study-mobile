@@ -1,0 +1,71 @@
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user
+from app.core.database import get_db
+from app.models.user import User
+from app.repositories.document_repo import DocumentRepository
+from app.schemas.document import DocumentResponse, DocumentStatusResponse
+from app.services.documents.document_service import DocumentService
+from app.workers.ingest_worker import ingest_document_task
+
+router = APIRouter(prefix="/documents", tags=["Documents"])
+
+
+@router.post("/upload", response_model=DocumentResponse, status_code=status.HTTP_202_ACCEPTED)
+async def upload_document(
+    background_tasks: BackgroundTasks,
+    course_id: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    doc = await DocumentService(db).save_uploaded_pdf(
+        user_id=current_user.id,
+        course_id=course_id,
+        file=file,
+    )
+    background_tasks.add_task(ingest_document_task, doc.id)
+    return doc
+
+
+@router.get("", response_model=list[DocumentResponse])
+def list_documents(
+    course_id: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return DocumentRepository(db).list_by_user(current_user.id, course_id=course_id)
+
+
+@router.get("/{document_id}/status", response_model=DocumentStatusResponse)
+def get_document_status(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    doc = DocumentRepository(db).get_for_user(document_id, current_user.id)
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    return doc
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    DocumentService(db).delete_document(current_user.id, document_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
