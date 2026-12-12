@@ -1,0 +1,57 @@
+# ============================================================================
+# Smart Study Monorepo .gitignore (Android + FastAPI Backend + IDE/OS)
+# ============================================================================
+
+# --- Secrets & Environment (NEVER commit) ---
+.env
+.env.*
+!.env.example
+local.properties
+*.jks
+*.keystore
+google-services.json
+
+# --- Python / FastAPI Backend ---
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local databases & runtime storage (ChromaDB, uploaded PDFs)
+*.db
+*.sqlite
+*.sqlite3
+smart-study-backend/storage/
+
+# --- Android / Gradle ---
+.gradle/
+**/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+captures/
+.cxx/
+.externalNativeBuild/
+
+# --- IDEs & Editors ---
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+*.swp
+*~
+
+# --- OS generated ---
+.DS_Store
+Thumbs.db
+desktop.ini

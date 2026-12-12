@@ -1,0 +1,48 @@
+# Thiết Kế Giao Diện (UI/UX) – Smart Study Mobile
+
+## 1. Tổng Quan 9 Màn Hình Thiết Kế
+
+![Smart Study UI Screens Overview](./assets/ui-screens-overview.png)
+
+---
+
+## 2. Ánh Xạ Màn Hình → Module Android, API Backend & Phân Công Sprint
+
+| STT | Màn hình | Mô tả chính | Module Android (`smartstudyandroid/`) | API Backend (`smart-study-backend/`) | Sprint & Phụ trách |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| **1** | **Onboarding / Welcome** | Giới thiệu ứng dụng (*"Học thông minh hơn mỗi ngày"*), nút **Bắt đầu học →** và **Đăng nhập** | `feature/auth` | `POST /auth/register`, `POST /auth/login` | Sprint 1 – **TV3** |
+| **2** | **Trang chủ (Home / Dashboard)** | Lời chào, tiến độ tuần, banner gọi nhanh **AI Gia sư**, mục **Tiếp tục học** theo môn, **Ôn tập hôm nay** (Quiz nhanh & Flashcards) | `feature/dashboard` | `GET /courses`, `GET /progress/summary`, `GET /flashcards/review` | Sprint 1 (khung) & Sprint 3 (data) – **TV3** |
+| **3** | **Thư viện của tôi (Courses & PDF)** | Tìm kiếm, lọc loại tài liệu, danh sách **Môn học**, **Tài liệu gần đây** kèm badge trạng thái (`Đã phân tích` / `Đang phân tích`), nút **+ Thêm tài liệu** | `feature/courses`, `feature/documents` | `GET/POST /courses`, `POST /documents/upload`, `GET /documents`, `GET /documents/{id}/status`, `DELETE /documents/{id}` | Sprint 1 – **TV3** |
+| **4** | **AI Gia sư (RAG Tutor)** | Hội thoại theo ngữ cảnh môn học, câu trả lời kèm thẻ **Citation** (`Tên file • Trang X`), nút gợi ý nhanh và ô nhập câu hỏi | `feature/tutor` | `POST /chat`, `GET /chat/sessions`, `GET /chat/sessions/{id}/messages`, `POST /chat/messages/{id}/feedback` | Sprint 2 – **TV4** |
+| **5** | **Xem tài liệu (PDF Reader)** | Xem nội dung tài liệu theo trang, highlight đoạn trích dẫn từ citation, thanh thao tác nhanh: **Hỏi AI / Tóm tắt / Tạo Quiz** | `feature/documents` | `GET /documents/{id}/status`, liên kết `citations[].page` | Sprint 2 – **TV3 & TV4** |
+| **6** | **Luyện tập (Quiz)** | Trắc nghiệm 4 đáp án, đồng hồ đếm thời gian, thanh tiến độ câu hỏi, nộp bài & xem giải thích nguồn trang | `feature/quiz` | `POST /quizzes/generate`, `GET /quizzes/{id}`, `POST /quizzes/{id}/submit` | Sprint 2 – **TV4** |
+| **7** | **Flashcards** | Lật thẻ ghi nhớ (*Chạm để xem đáp án*) kèm 4 nút Spaced Repetition: **Chưa nhớ / Khó / Gần nhớ / Rất dễ** (`again` / `hard` / `good` / `easy`) | `feature/flashcards` | `POST /flashcards/generate`, `GET /flashcards/review`, `POST /flashcards/{id}/review` | Sprint 3 – **TV4** |
+| **8** | **Tiến độ học tập (Progress)** | Thẻ chỉ số (Chuỗi ngày, Điểm TB Quiz, Số bài), biểu đồ thời gian học trong tuần, mục **Kiến thức cần cải thiện** (chủ đề yếu) | `feature/progress` | `GET /progress/summary` | Sprint 3 – **TV3** |
+| **9** | **Cá nhân (Profile & Settings)** | Thông tin tài khoản, tổng giờ học / số tài liệu / streak, cài đặt (Mục tiêu học tập, Nhắc nhở, Giao diện, Ngôn ngữ, Đăng xuất) | `feature/auth` | `GET /auth/me` | Sprint 1 & 3 – **TV3** |
+
+---
+
+## 3. Chi Tiết 9 Màn Hình Độ Phân Giải Cao (`756×1344` PNG)
+
+| 01. Onboarding | 02. Home / Dashboard | 03. Thư viện của tôi |
+| :---: | :---: | :---: |
+| ![01 Onboarding](./assets/screens/01-onboarding.png) | ![02 Home Dashboard](./assets/screens/02-home-dashboard.png) | ![03 Library Courses](./assets/screens/03-library-courses.png) |
+
+| 04. AI Gia sư (RAG Tutor) | 05. Xem tài liệu (PDF Reader) | 06. Luyện tập (Quiz) |
+| :---: | :---: | :---: |
+| ![04 AI Tutor Chat](./assets/screens/04-ai-tutor-chat.png) | ![05 PDF Reader](./assets/screens/05-pdf-reader.png) | ![06 Quiz Practice](./assets/screens/06-quiz-practice.png) |
+
+| 07. Flashcards | 08. Tiến độ học tập | 09. Cá nhân |
+| :---: | :---: | :---: |
+| ![07 Flashcards](./assets/screens/07-flashcards.png) | ![08 Progress Analytics](./assets/screens/08-progress-analytics.png) | ![09 Profile Settings](./assets/screens/09-profile-settings.png) |
+
+---
+
+## 4. Quy Ước Design System (Material 3 – `core/designsystem`)
+- **Màu chủ đạo (Primary)**: Xanh dương học thuật (`#0B63CE` / `#1976D2`) trên nền sáng sạch (`#F7F9FC`, thẻ trắng `#FFFFFF` bo góc `16dp`).
+- **Màu trạng thái & Spaced Repetition**:
+  - `Chưa nhớ (Again)` / Lỗi: Đỏ nhạt (`#FEE2E2` / `#DC2626`)
+  - `Khó (Hard)` / Đang xử lý: Vàng cam nhạt (`#FEF3C7` / `#D97706`)
+  - `Gần nhớ (Good)`: Xanh dương nhạt (`#DBEAFE` / `#2563EB`)
+  - `Rất dễ (Easy)` / Đã phân tích (`READY`): Xanh lá nhạt (`#DCFCE7` / `#16A34A`)
+- **Bottom Navigation Bar (5 tab)**: `Home` · `Thư viện` · `Luyện tập` · `Tiến độ` · `Cá nhân`.
