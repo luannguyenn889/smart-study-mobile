@@ -3,6 +3,7 @@
 Tài liệu này mô tả lộ trình phát triển **Smart Study** trong **3 Sprint (6 tuần)** và phân công công việc chi tiết cho **nhóm 4 thành viên**.
 
 ## 1. Danh Mục Tài Liệu
+- [Đặc Tả Yêu Cầu Phần Mềm – SRS (`SRS.md`)](./SRS.md)
 - [Design Rules & UI/UX Guidelines (`design-rule.md`)](./design-rule.md)
 - [Thiết Kế Giao Diện 9 Màn Hình (UI/UX)](./ui-design.md)
 - [Phân Tích & Thiết Kế Cơ Sở Dữ Liệu (PostgreSQL + ChromaDB)](./database-design.md)
