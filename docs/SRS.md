@@ -4,9 +4,9 @@
 | Thuộc tính | Thông tin |
 | :--- | :--- |
 | **Tên dự án** | Smart Study – AI Learning Assistant |
-| **Phiên bản tài liệu** | `1.0` |
-| **Ngày cập nhật** | `2026-12-13` |
-| **Nhóm thực hiện** | 4 thành viên (`TV1`, `TV2`, `TV3`, `TV4`) |
+| **Phiên bản tài liệu** | `1.1` |
+| **Ngày cập nhật** | `2026-12-14` |
+| **Nhóm thực hiện** | 4 thành viên (`TV1`, `TV2`, `TV3`, `TV4` – tập trung Frontend Jetpack Compose + MVVM trên nền Backend có sẵn) |
 | **Tài liệu liên quan** | [Kế hoạch 3 Sprint](./README.md) · [Database Design](./database-design.md) · [Schema SQL](./schema.sql) · [UI Design](./ui-design.md) · [Design Rules](./design-rule.md) |
 
 ---
@@ -14,7 +14,7 @@
 ## 1. Giới Thiệu (Introduction)
 
 ### 1.1. Mục đích
-Tài liệu **SRS (Software Requirements Specification)** đặc tả đầy đủ các yêu cầu chức năng, yêu cầu phi chức năng, giao diện, dữ liệu và lộ trình bàn giao theo **3 Sprint (6 tuần)** cho hệ thống **Smart Study – AI Learning Assistant**. Tài liệu làm chuẩn thống nhất giữa Backend/AI (`TV1`, `TV2`) và Android/QA (`TV3`, `TV4`) trong suốt quá trình phát triển và nghiệm thu.
+Tài liệu **SRS (Software Requirements Specification)** đặc tả đầy đủ các yêu cầu chức năng, yêu cầu phi chức năng, giao diện, dữ liệu và lộ trình bàn giao theo **3 Sprint (6 tuần)** cho hệ thống **Smart Study – AI Learning Assistant**. Trên nền Backend FastAPI (`smart-study-backend/`) đã sẵn sàng, cả 4 thành viên (`TV1`, `TV2`, `TV3`, `TV4`) tập trung triển khai Frontend Android (**Jetpack Compose + Material 3 + MVVM + Hilt**) theo chuẩn thống nhất tại [Kế hoạch 3 Sprint](./README.md).
 
 ### 1.2. Phạm vi sản phẩm (Scope)
 Smart Study là ứng dụng học tập cá nhân trên Android giúp sinh viên:
@@ -79,47 +79,48 @@ flowchart LR
 
 > **Quy ước mã yêu cầu**: `FR-S<Sprint>.<Số>` (Ví dụ: `FR-S1.1` là yêu cầu chức năng thuộc Sprint 1).
 
-### 3.1. Sprint 1 (Tuần 1–2): Foundation, Auth, Course CRUD & PDF Ingestion
-*Mục tiêu: Hoàn thiện hạ tầng, xác thực người dùng, quản lý môn học và pipeline xử lý PDF nền.*
+### 3.1. Sprint 1 (Tuần 1–2): Core MVVM, Design System, Auth & Thư viện PDF
+*Mục tiêu: Hoàn thiện hạ tầng Android MVVM, Design System, xác thực người dùng, quản lý môn học và tích hợp luồng upload/polling PDF.*
 
 | Mã YC | Nhóm | Mô tả yêu cầu chi tiết | Endpoint / Module liên quan | Phụ trách |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-S1.1** | Auth | Người dùng đăng ký tài khoản mới bằng `email`, `full_name`, `password` (≥ 6 ký tự). Email trùng trả lỗi `409 Conflict`. Mật khẩu băm bằng `bcrypt`. | `POST /api/v1/auth/register` · `feature/auth` | TV1, TV3 |
-| **FR-S1.2** | Auth | Người dùng đăng nhập nhận cặp `access_token` (JWT) và `refresh_token`. Mọi API nghiệp vụ yêu cầu `Bearer` token hợp lệ và chỉ trả dữ liệu thuộc `current_user.id`. | `POST /api/v1/auth/login`, `GET /api/v1/auth/me` · `AuthInterceptor` | TV1, TV3 |
-| **FR-S1.3** | Auth | Tự động làm mới `access_token` khi hết hạn thông qua `refresh_token`. Nếu `refresh_token` không hợp lệ, điều hướng về màn hình Đăng nhập. | `POST /api/v1/auth/refresh` · `TokenAuthenticator` | TV1, TV3 |
-| **FR-S1.4** | Courses | Người dùng xem danh sách môn học, tạo mới (`name`, `description`, `color_hex`), xem chi tiết, cập nhật và xóa môn học. Xóa môn học xóa tầng toàn bộ tài liệu và vector thuộc môn đó. | `GET/POST /api/v1/courses`, `GET/PATCH/DELETE /api/v1/courses/{id}` · `feature/courses` | TV1, TV3 |
-| **FR-S1.5** | Documents | Người dùng chọn file PDF trên Android (SAF) và upload vào một môn học. Backend kiểm tra quyền sở hữu môn, đuôi `.pdf`, header `%PDF-`, dung lượng `≤ 20 MB`, lưu file và trả `202 Accepted` ngay lập tức. | `POST /api/v1/documents/upload` · `feature/documents` | TV1, TV3 |
-| **FR-S1.6** | Ingestion | Background worker thực hiện tuần tự: `UPLOADED` → `PROCESSING` → PyMuPDF trích xuất text theo trang → chunking (~700 ký tự, overlap 120, giữ `page_number`, `chunk_index`) → MiniLM embedding (384 chiều) → lưu PostgreSQL (`document_chunks`) + ChromaDB → `READY` (hoặc `FAILED` kèm `error_message` nếu PDF rỗng/scan). | `workers/ingest_worker.py` · `GET /api/v1/documents/{id}/status` | TV2 |
-| **FR-S1.7** | Documents | Người dùng xem danh sách tài liệu theo môn kèm badge trạng thái (`UPLOADED` / `PROCESSING` / `READY` / `FAILED`) và xóa tài liệu (có hộp thoại xác nhận trên Android). | `GET /api/v1/documents`, `DELETE /api/v1/documents/{id}` | TV1, TV3 |
-| **FR-S1.8** | UI Core | Thiết lập `SmartStudyTheme` (Material 3 tokens), Bottom Navigation 5 tab (`Home`, `Thư viện`, `Luyện tập`, `Tiến độ`, `Cá nhân`) và màn hình Onboarding / Welcome. | `core/designsystem`, `app/navigation` | TV4 |
+| **FR-S1.1** | Auth | Người dùng đăng ký tài khoản mới bằng `email`, `full_name`, `password` (≥ 6 ký tự). Email trùng trả lỗi `409 Conflict`. Mật khẩu băm bằng `bcrypt` trên backend; Android validate inline theo mô hình MVVM (`AuthViewModel`). | `POST /api/v1/auth/register` · `feature/auth` | TV1 |
+| **FR-S1.2** | Auth | Người dùng đăng nhập nhận cặp `access_token` (JWT) và `refresh_token`. Mọi API nghiệp vụ yêu cầu `Bearer` token hợp lệ và chỉ trả dữ liệu thuộc `current_user.id`. | `POST /api/v1/auth/login`, `GET /api/v1/auth/me` · `AuthInterceptor` | TV1 |
+| **FR-S1.3** | Auth | Tự động làm mới `access_token` khi hết hạn thông qua `refresh_token`. Nếu `refresh_token` không hợp lệ, điều hướng về màn hình Đăng nhập. | `POST /api/v1/auth/refresh` · `TokenAuthenticator` | TV1 |
+| **FR-S1.4** | Courses | Người dùng xem danh sách môn học, tạo mới (`name`, `description`, `color_hex`), xem chi tiết, cập nhật và xóa môn học. Xóa môn học xóa tầng toàn bộ tài liệu và vector thuộc môn đó. | `GET/POST /api/v1/courses`, `GET/PATCH/DELETE /api/v1/courses/{id}` · `feature/courses` | TV3 |
+| **FR-S1.5** | Documents | Người dùng chọn file PDF trên Android (SAF) và upload vào một môn học. Backend kiểm tra quyền sở hữu môn, đuôi `.pdf`, header `%PDF-`, dung lượng `≤ 20 MB`, lưu file và trả `202 Accepted` ngay lập tức. | `POST /api/v1/documents/upload` · `feature/documents` | TV3 |
+| **FR-S1.6** | Ingestion | Background worker thực hiện tuần tự: `UPLOADED` → `PROCESSING` → PyMuPDF trích xuất text theo trang → chunking (~700 ký tự, overlap 120, giữ `page_number`, `chunk_index`) → MiniLM embedding (384 chiều) → lưu PostgreSQL (`document_chunks`) + ChromaDB → `READY` (hoặc `FAILED` kèm `error_message`). Android polling tự động cập nhật badge. | `workers/ingest_worker.py` · `GET /api/v1/documents/{id}/status` | Backend sẵn + TV3 (polling UI) |
+| **FR-S1.7** | Documents | Người dùng xem danh sách tài liệu theo môn kèm badge trạng thái (`UPLOADED` / `PROCESSING` / `READY` / `FAILED`) và xóa tài liệu (có hộp thoại xác nhận trên Android). | `GET /api/v1/documents`, `DELETE /api/v1/documents/{id}` · `feature/documents` | TV3 |
+| **FR-S1.8** | UI Core & AI Prep | Thiết lập `SmartStudyTheme` (Material 3 tokens), Bottom Navigation 5 tab (`Home`, `Thư viện`, `Luyện tập`, `Tiến độ`, `Cá nhân`), màn hình Onboarding / Welcome, cùng bộ DTO/Shared AI Components (`CourseDocumentPickerSheet`, `CitationBottomSheet`). | `core/designsystem`, `app/navigation`, `feature/auth` | TV1, TV2, TV4 |
 
 ---
 
-### 3.2. Sprint 2 (Tuần 3–4): RAG Tutor (Citation), PDF Reader & Quiz Engine
-*Mục tiêu: Hoàn thiện 2 tính năng AI cốt lõi — Hỏi đáp theo giáo trình có trích dẫn nguồn và Hệ thống Quiz.*
+### 3.2. Sprint 2 (Tuần 3–4): RAG Tutor (Citation), PDF Reader, Quiz Engine & Home
+*Mục tiêu: Hoàn thiện các luồng AI cốt lõi trên Android (MVVM) — Hỏi đáp theo giáo trình có trích dẫn nguồn, PDF Reader, Hệ thống Quiz và khung Home Dashboard.*
 
 | Mã YC | Nhóm | Mô tả yêu cầu chi tiết | Endpoint / Module liên quan | Phụ trách |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-S2.1** | RAG Tutor | Người dùng gửi câu hỏi theo `course_id` (tùy chọn lọc `document_ids` và `session_id`). Hệ thống chuẩn hóa câu hỏi → embed bằng MiniLM → truy vấn ChromaDB lọc bắt buộc theo `user_id` + `course_id` → lấy Top-K chunks → build prompt gửi LLM → trả lời kèm `citations`. | `POST /api/v1/chat` · `services/rag/` · `feature/tutor` | TV2, TV4 |
-| **FR-S2.2** | Citation | Mỗi phần tử trong `citations` bắt buộc lấy từ metadata chunk (`document_id`, `document_name`, `page`, `chunk_id`, `excerpt`). Trên Android hiển thị dạng chip bấm được để mở BottomSheet xem đoạn trích gốc. | `CitationItem` · `feature/tutor` | TV2, TV4 |
-| **FR-S2.3** | Fallback AI | Khi không tìm thấy chunk phù hợp, trả thông báo rõ không có thông tin trong giáo trình. Khi LLM hết quota/mất kết nối/timeout, trả `fallback = true` kèm thông báo thân thiện và vẫn đính kèm các đoạn trích tìm được. | `LLMClient`, `RAGService` | TV2, TV4 |
-| **FR-S2.4** | Chat History | Lưu lịch sử phiên chat (`chat_sessions`, `chat_messages`), cho phép xem lại danh sách phiên chat và đánh giá chất lượng câu trả lời (`helpful` / `unhelpful`). | `GET /api/v1/chat/sessions`, `GET /api/v1/chat/sessions/{id}/messages`, `POST /api/v1/chat/messages/{id}/feedback` | TV1, TV3, TV4 |
-| **FR-S2.5** | PDF Reader | Người dùng mở xem nội dung tài liệu PDF đã tải lên, hỗ trợ điều hướng tới đúng số trang từ citation và thanh thao tác nhanh (`Hỏi AI`, `Tóm tắt`, `Tạo Quiz`). | `feature/documents` | TV3, TV4 |
-| **FR-S2.6** | Quiz Gen | Người dùng chọn môn/tài liệu, chủ đề (tùy chọn) và số câu (`1–20`). Hệ thống retrieve chunks liên quan → gọi LLM sinh bộ câu hỏi 4 đáp án (`0..3`), `explanation`, `topic` và gắn nguồn `source_document_id`, `source_document_name`, `source_page` từ chunk gốc. | `POST /api/v1/quizzes/generate` · `services/quiz/` | TV1, TV2 |
-| **FR-S2.7** | Quiz Play | Người dùng làm bài trắc nghiệm trên Android (1 câu/màn hình, thanh tiến trình, chọn đáp án), nộp bài để hệ thống chấm điểm (`score` 0–100%), lưu `quiz_attempts` / `quiz_answers` và trả về màn hình Review chi tiết đúng/sai, giải thích và nguồn trang. | `GET /api/v1/quizzes/{id}`, `POST /api/v1/quizzes/{id}/submit` · `feature/quiz` | TV1, TV4 |
+| **FR-S2.1** | RAG Tutor | Người dùng gửi câu hỏi theo `course_id` (tùy chọn lọc `document_ids` và `session_id`). Backend truy vấn ChromaDB lấy Top-K chunks gửi LLM; Android hiển thị hội thoại, gợi ý nhanh và trạng thái đang suy nghĩ. | `POST /api/v1/chat` · `feature/tutor` | TV4 |
+| **FR-S2.2** | Citation | Mỗi phần tử trong `citations` lấy từ metadata chunk (`document_id`, `document_name`, `page`, `chunk_id`, `excerpt`). Trên Android hiển thị dạng chip bấm được để mở BottomSheet xem đoạn trích gốc và nhảy sang PDF Reader. | `CitationChip`, `CitationBottomSheet` · `feature/tutor` | TV4 |
+| **FR-S2.3** | Fallback AI | Khi không tìm thấy chunk phù hợp hoặc LLM hết quota/mất kết nối/timeout, backend trả `fallback = true` kèm đoạn trích tham khảo; Android hiển thị thông báo fallback thân thiện + nút thử lại, không crash. | `TutorChatViewModel`, `QuizViewModel` | TV4, TV1 |
+| **FR-S2.4** | Chat History | Lưu lịch sử phiên chat (`chat_sessions`, `chat_messages`), cho phép xem lại danh sách phiên chat (kèm Room cache) và đánh giá chất lượng câu trả lời (`helpful` / `unhelpful`). | `GET /api/v1/chat/sessions`, `GET /api/v1/chat/sessions/{id}/messages`, `POST /api/v1/chat/messages/{id}/feedback` | TV4 |
+| **FR-S2.5** | PDF Reader | Người dùng mở xem nội dung tài liệu PDF đã tải lên (bổ sung nhẹ endpoint tải PDF ở backend nếu cần), hỗ trợ điều hướng tới đúng số trang từ citation và thanh thao tác nhanh (`Hỏi AI`, `Tóm tắt`, `Tạo Quiz`). | `GET /api/v1/documents/{id}/file` · `feature/reader` | TV3 |
+| **FR-S2.6** | Quiz Gen | Người dùng chọn môn/tài liệu, chủ đề (tùy chọn) và số câu (`1–20`). Android gọi API sinh bộ câu hỏi 4 đáp án (`0..3`), `explanation`, `topic` và nguồn trang từ chunk gốc. | `POST /api/v1/quizzes/generate` · `feature/quiz` | TV1 |
+| **FR-S2.7** | Quiz Play | Người dùng làm bài trắc nghiệm trên Android (1 câu/màn hình, thanh tiến trình, đếm giờ, chọn đáp án), nộp bài để chấm điểm (`score` 0–100%) và xem màn hình Review chi tiết đúng/sai, giải thích và nguồn trang. | `GET /api/v1/quizzes`, `GET /api/v1/quizzes/{id}`, `POST /api/v1/quizzes/{id}/submit` · `feature/quiz` | TV1 |
+| **FR-S2.8** | Dashboard | Dựng màn hình Trang chủ (Home Dashboard) hiển thị lời chào, thẻ tiến độ tuần, banner gọi nhanh AI Gia sư, danh sách Tiếp tục học (tối đa 3 môn từ `/courses`) và mục Ôn tập hôm nay. | `GET /api/v1/courses` · `feature/dashboard` | TV2 |
 
 ---
 
-### 3.3. Sprint 3 (Tuần 5–6): Progress Dashboard, Flashcards & Hoàn Thiện
-*Mục tiêu: Khép kín vòng học tập cá nhân với Dashboard tiến độ, Flashcards Spaced Repetition và tối ưu phát hành.*
+### 3.3. Sprint 3 (Tuần 5–6): Flashcards, Progress Analytics, Profile, Cache & QA
+*Mục tiêu: Khép kín vòng học tập cá nhân với Flashcards lật 3D (SM-2), Progress Dashboard, Profile/Dark Mode, Offline Cache và kiểm thử toàn diện.*
 
 | Mã YC | Nhóm | Mô tả yêu cầu chi tiết | Endpoint / Module liên quan | Phụ trách |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-S3.1** | Flashcards Gen | Người dùng tạo bộ flashcard (`1–20` thẻ) từ môn học hoặc tài liệu đã `READY`. Mỗi thẻ gồm `front`, `back` và nguồn `source_document_id`, `source_page`. | `POST /api/v1/flashcards/generate` · `services/flashcards/` | TV1, TV2 |
-| **FR-S3.2** | Spaced Repetition | Hệ thống trả về các thẻ đến hạn ôn (`next_review_at <= now()`). Sau khi lật thẻ, người dùng chọn 1 trong 4 mức `again` / `hard` / `good` / `easy` để hệ thống cập nhật `ease_factor`, `interval_days`, `repetitions`, `next_review_at` và lưu `flashcard_reviews`. | `GET /api/v1/flashcards/review`, `POST /api/v1/flashcards/{id}/review` · `feature/flashcards` | TV1, TV2, TV4 |
-| **FR-S3.3** | Progress | Tổng hợp số môn học, số tài liệu `READY`, tổng số bài quiz đã làm, điểm trung bình, số thẻ flashcard đến hạn, tiến độ từng môn và Top 5 **chủ đề yếu** (tổng hợp từ các câu trả lời sai trong `quiz_answers`). | `GET /api/v1/progress/summary` · `feature/progress`, `feature/dashboard` | TV1, TV3 |
-| **FR-S3.4** | Profile & Cache | Màn hình Cá nhân hiển thị thông tin user, thống kê tổng quan, tùy chọn giao diện/ngôn ngữ và Đăng xuất (xóa token + cache cục bộ). Lưu cache danh sách môn học bằng Room. | `core/database` (Room) · `feature/auth` | TV3 |
-| **FR-S3.5** | Optimization | Tinh chỉnh chunking/top-K cho tài liệu tiếng Việt; hoàn thiện bộ test `pytest` backend và Android Unit Test; kiểm thử E2E trên thiết bị thật qua IP LAN. | `tests/`, `smartstudyandroid/app/src/test` | TV1, TV2, TV3, TV4 |
+| **FR-S3.1** | Flashcards Gen | Người dùng tạo bộ flashcard (`1–20` thẻ) từ môn học hoặc tài liệu đã `READY`. Mỗi thẻ gồm `front`, `back` và nguồn `source_document_id`, `source_page`. | `POST /api/v1/flashcards/generate` · `feature/flashcards` | TV4 |
+| **FR-S3.2** | Spaced Repetition | Hệ thống trả về các thẻ đến hạn ôn (`next_review_at <= now()`). Android hiển thị thẻ lật 3D (`300ms`) và chỉ mở khóa 4 nút `again` / `hard` / `good` / `easy` sau khi người dùng lật xem mặt sau. | `GET /api/v1/flashcards/review`, `POST /api/v1/flashcards/{id}/review` · `feature/flashcards` | TV4 |
+| **FR-S3.3** | Progress | Tổng hợp số môn học, số tài liệu `READY`, tổng số bài quiz đã làm, điểm trung bình, số thẻ flashcard đến hạn, tiến độ từng môn, biểu đồ cột 7 ngày (`T2–CN`) và Top 5 **chủ đề yếu** có nút nhảy sang ôn tập. | `GET /api/v1/progress/summary` · `feature/progress`, `feature/dashboard` | TV2 |
+| **FR-S3.4** | Profile & Cache | Màn hình Cá nhân hiển thị thông tin user, thống kê tổng quan, chuyển đổi Light/Dark Mode (DataStore) và Đăng xuất (xóa token + Room cache). Hoàn thiện Room cache cho danh sách môn học, tài liệu, phiên chat. | `core/database` (Room), `core/datastore` · `feature/profile` | TV1, TV3 |
+| **FR-S3.5** | Audit & QA | Rà soát toàn bộ Pre-Delivery Checklist (`design-rule.md`), hoàn thiện Unit Test ViewModel (`src/test`) và Compose UI Test (`src/androidTest`); kiểm thử E2E trên điện thoại thật qua IP LAN. | `smartstudyandroid/app/src/test`, `androidTest` | TV1, TV2, TV3, TV4 |
 
 ---
 

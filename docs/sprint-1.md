@@ -1,82 +1,72 @@
-# Sprint 1 (Tuần 1–2): Foundation, Auth, Course CRUD & PDF Ingestion
+# Sprint 1 (Tuần 1–2): Core MVVM, Design System, Auth & Thư viện PDF
 
 ## 1. Mục Tiêu Sprint
-Xây dựng nền tảng hoàn chỉnh cho cả Backend (`FastAPI + PostgreSQL/pgvector`) và Android (`Jetpack Compose + Hilt + Retrofit + Room`), hoàn thiện luồng:
-**Đăng ký / Đăng nhập (JWT) → Quản lý môn học (CRUD) → Upload PDF → Xử lý nền (Extract → Chunk → Embed → pgvector) → Hiển thị trạng thái `READY`**.
+Xây dựng nền tảng **Android Jetpack Compose + MVVM + Hilt** hoàn chỉnh cho cả 4 thành viên làm việc song song, thiết lập `SmartStudyTheme` (Material 3) + Bottom Navigation 5 tab, và hoàn thiện luồng end-to-end đầu tiên với Backend có sẵn:
+**Onboarding → Đăng ký / Đăng nhập (JWT + Refresh Token) → Quản lý môn học (CRUD) → Upload PDF (SAF) → Polling trạng thái `READY`**.
 
 ---
 
-## 2. Phân Công Chi Tiết Cho 4 Thành Viên
+## 2. Phân Công Chi Tiết Theo Mô Hình MVVM (4 Thành Viên)
 
-### TV1 – Backend Core & DevOps
-- [ ] **Scaffold Backend & Docker**:
-  - Tạo cấu trúc `backend/app/{api,core,models,schemas,repositories,services,workers}`, `migrations/`, `tests/`.
-  - Viết `docker-compose.yml` chạy PostgreSQL `pgvector/pgvector:pg16`, file `.env.example`, cấu hình `pydantic-settings`.
-- [ ] **Database & Alembic Migration (Đợt 1)**:
-  - Thiết kế ORM models & migration cho `users`, `courses`, `documents`, `document_chunks` (vector 384 chiều, FK `ON DELETE CASCADE`).
-- [ ] **Auth JWT (`services/auth/`)**:
-  - `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`.
-  - Hash password (`bcrypt`/`argon2`), dependency `get_current_user` kiểm tra quyền sở hữu dữ liệu theo `user_id`.
-- [ ] **Courses & Documents API**:
-  - `GET/POST /api/v1/courses`, `GET/PATCH/DELETE /api/v1/courses/{id}`.
-  - `POST /api/v1/documents/upload` (validate đuôi `.pdf`, magic bytes `%PDF-`, giới hạn dung lượng ≤ 20MB, lưu file, trả về `202 Accepted` và kích hoạt background task của TV2).
-  - `GET /api/v1/documents`, `GET /api/v1/documents/{id}/status`, `DELETE /api/v1/documents/{id}` (xóa file vật lý + xóa DB cascade).
-
-### TV2 – AI / RAG Pipeline Engineer
-- [ ] **PDF Extraction (`services/documents/extractor.py`)**:
-  - Dùng `PyMuPDF` (`fitz`) trích xuất text sạch theo từng trang, giữ chính xác `page_number` (1-based). Xử lý trường hợp PDF rỗng/scan không có text (đánh dấu `FAILED` kèm thông báo rõ).
-- [ ] **Chunking Strategy (`services/documents/chunker.py`)**:
-  - Chia đoạn văn bản (~500–800 ký tự, overlap ~100 ký tự), giữ nguyên metadata `{ document_id, page_number, chunk_index, content }`.
-- [ ] **Embedding Service (`services/documents/embedder.py`)**:
-  - Tích hợp model `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (384 chiều, hỗ trợ tốt tiếng Việt & tiếng Anh), hỗ trợ batch embedding để tối ưu tốc độ.
-- [ ] **Background Worker (`workers/ingest_worker.py`)**:
-  - Nhận `document_id`, cập nhật trạng thái tuần tự `UPLOADED → PROCESSING → READY` (hoặc `FAILED` + `error_message` nếu lỗi).
-  - Lưu hàng loạt `document_chunks` vào PostgreSQL (`pgvector`).
-- [ ] **Kiểm thử chất lượng ingest**:
-  - Test trên 3–5 file PDF giáo trình tiếng Việt & tiếng Anh, kiểm tra thời gian xử lý và độ chính xác số trang.
-
-### TV3 – Android Core & Management UI
+### TV1 – Core Infra (`network` / `datastore` / `common`) & Màn 01 (`feature/auth`)
 - [ ] **Nâng cấp Gradle & Dependency Injection (`smartstudyandroid/`)**:
-  - Cấu hình `libs.versions.toml` và `app/build.gradle.kts` thêm: Hilt (KSP), Navigation Compose, Retrofit + OkHttp + Kotlinx Serialization, Room, DataStore Preferences, Coroutines/Flow.
+  - Cập nhật `gradle/libs.versions.toml` và `app/build.gradle.kts`: Hilt (KSP), Navigation Compose (type-safe), Retrofit + OkHttp + Kotlinx Serialization, DataStore Preferences, Room, Lifecycle Runtime Compose (`collectAsStateWithLifecycle`), Material Icons Extended, Coroutines/Flow.
   - Cấu hình `BuildConfig.BASE_URL` đọc từ `local.properties` (fallback `http://10.0.2.2:8000/api/v1/`).
-- [ ] **Tầng `core/`**:
-  - `core/network`: Retrofit client, `AuthInterceptor` gắn Bearer token, `TokenAuthenticator` tự động gọi `/auth/refresh`.
-  - `core/database`: Setup Room database + DAO cơ bản cho `CourseEntity` (chuẩn bị cache).
-  - `core/common`: Wrapper `UiState` / `Resource` (`Loading`, `Success`, `Error`).
-- [ ] **Tính năng Auth & Courses & Documents**:
-  - `feature/auth`: Màn hình Login, Register, lưu token vào DataStore, tự động điều hướng khi đã đăng nhập.
-  - `feature/courses`: Danh sách môn học, dialog tạo/sửa/xóa môn học.
-  - `feature/documents`: Danh sách PDF trong môn, chọn file PDF qua SAF (`OpenDocument`), upload multipart, polling trạng thái (`UPLOADED` / `PROCESSING` / `READY` / `FAILED`), xóa tài liệu.
+- [ ] **Data & Network Core (`core/network`, `core/datastore`, `core/common`)**:
+  - `TokenDataStore`: lưu `access_token`, `refresh_token`, theme preference.
+  - `AuthInterceptor` (gắn Bearer token) & `TokenAuthenticator` (tự động gọi `POST /api/v1/auth/refresh`, đá về Login khi refresh thất bại).
+  - `UiState<T>` / `AppError` / `Channel` one-shot event pattern làm chuẩn MVVM cho cả nhóm.
+- [ ] **Màn 01 – Onboarding & Auth (`feature/auth` theo MVVM)**:
+  - **Data**: `AuthApi`, `AuthDtos`, `AuthRepository`.
+  - **ViewModel**: `AuthViewModel` (`AuthUiState` `@Immutable`, `AuthUiEvent` qua `Channel`, inline validation email/password ≥ 6 ký tự).
+  - **View**: `OnboardingRoute` / `OnboardingScreen` (2–3 slide + nút *Bỏ qua*), `LoginRoute` / `LoginScreen`, `RegisterRoute` / `RegisterScreen` (áp dụng `imePadding()`).
 
-### TV4 – Android AI Features & QA
-- [ ] **Design System (`core/designsystem/`)**:
-  - Thiết lập Material 3 Theme (ColorScheme, Typography, Shapes) đồng bộ cho toàn app.
-  - Xây dựng các component tái sử dụng: `SmartStudyTopBar`, `LoadingView`, `EmptyStateView`, `ErrorRetryView`, `StatusBadge` (cho trạng thái PDF), `PrimaryButton`.
+### TV2 – Design System (`core/designsystem`) & Navigation Shell (`app/navigation`)
+- [ ] **Design System theo [design-rule.md](./design-rule.md) (`core/designsystem/`)**:
+  - Định nghĩa `SmartStudyTheme` (Light Mode & Dark Mode color tokens), Typography (`Plus Jakarta Sans`/`Inter`, `JetBrains Mono`), Spacing/Shapes tokens.
+  - Xây dựng các stateless component tái sử dụng: `SmartStudyTopBar`, `SmartStudyCard`, `PrimaryButton`, `StatusBadge` (`UPLOADED` / `PROCESSING` / `READY` / `FAILED`), `LoadingSkeleton` (shimmer), `EmptyStateView`, `ErrorRetryView`.
 - [ ] **Khung Navigation tổng (`app/navigation/`)**:
-  - Thiết kế NavGraph & Bottom Navigation Bar (Dashboard, Courses, Tutor, Progress) kết nối sẵn các màn hình placeholder cho Sprint 2–3.
-- [ ] **API Contract & Bộ Test Sprint 1**:
-  - Tạo Postman/Insomnia collection cho toàn bộ endpoint Sprint 1 (`auth`, `courses`, `documents`).
-  - Viết test kiểm tra edge cases: upload file không phải PDF, file > 20MB, user A truy cập môn/tài liệu của user B (phải trả `403/404`), xóa document kiểm tra DB sạch chunks.
+  - Định nghĩa `sealed interface Route` (type-safe Navigation Compose) cho toàn bộ 9 màn hình.
+  - Xây dựng `SmartStudyNavHost` & **Bottom Navigation Bar 5 tab**: `Home` · `Thư viện` · `Luyện tập` · `Tiến độ` · `Cá nhân` (touch target `≥ 48dp`, `navigationBarsPadding`).
+  - Tạo sẵn các màn hình placeholder cho Sprint 2–3 để TV1, TV3, TV4 tích hợp độc lập.
+
+### TV3 – Room Cache (`core/database`) & Màn 03 (`feature/courses`, `feature/documents`)
+- [ ] **Room Database Core (`core/database/`)**:
+  - Thiết kế `SmartStudyDatabase`, `CourseEntity`, `DocumentEntity`, `CourseDao`, `DocumentDao` phục vụ cache danh sách môn học và tài liệu.
+- [ ] **Màn 03 – Thư viện của tôi (`feature/courses` & `feature/documents` theo MVVM)**:
+  - **Data**: `CourseApi`, `DocumentApi`, DTOs, `CourseRepository`, `DocumentRepository` (kết hợp Room cache + API, hỗ trợ upload multipart PDF và polling `GET /api/v1/documents/{id}/status`).
+  - **ViewModel**: `LibraryViewModel` (`LibraryUiState` `@Immutable`, từ khóa tìm kiếm, chip lọc, trạng thái upload/polling, `Channel` snackbar/event).
+  - **View**: `LibraryRoute` / `LibraryScreen` (thanh tìm kiếm, chip lọc, danh sách Môn học với `key = { it.id }`, Tài liệu gần đây kèm `StatusBadge`, Dialog tạo/sửa/xóa môn có `color_hex`, chọn PDF qua SAF `OpenDocument`, `AlertDialog` xác nhận xóa tài liệu).
+
+### TV4 – AI Data Contracts, Shared AI Components & Prototype UI
+- [ ] **Chuẩn hóa Data Layer dùng chung cho cụm AI (`data/` & `core/network/`)**:
+  - Đối chiếu `smart-study-backend/app/schemas/` để khai báo đầy đủ DTOs và Repository Interfaces cho `Chat` (`POST /chat`, `sessions`, `messages`, `feedback`), `Quiz` (`generate`, `list`, `get`, `submit`), `Flashcard` (`generate`, `review`), `Progress` (`summary`).
+  - Tạo **Fake/Mock Repositories** cho các module Sprint 2–3 để toàn nhóm test UI không phụ thuộc server.
+- [ ] **Shared AI Compose Components (`core/designsystem/` hoặc `core/ui/`)**:
+  - `CourseDocumentPickerSheet`: BottomSheet chọn môn học hoặc nhiều tài liệu đã `READY` (dùng chung cho Tutor, Quiz, Flashcards).
+  - `CitationChip` & `CitationBottomSheet`: chip nguồn (`Tên file • Tr. X`) và ModalBottomSheet hiển thị `excerpt` + nút chuyển sang PDF Reader.
+- [ ] **Prototype & `@Preview` Audit Sprint 1**:
+  - Dựng sẵn khung `@Preview` (Light/Dark, `360dp`) kiểm chứng bộ component của TV2 và viết Unit Test mẫu cho MVVM `ViewModel` + `Repository` để cả nhóm tham chiếu.
 
 ---
 
-## 3. API Contract Chốt Trong Sprint 1
-| Method | Endpoint | Mô tả |
+## 3. API Backend Sử Dụng Trong Sprint 1 (Đã Có Sẵn)
+| Method | Endpoint | Sử dụng bởi |
 | :--- | :--- | :--- |
-| `POST` | `/api/v1/auth/register` | Đăng ký tài khoản mới |
-| `POST` | `/api/v1/auth/login` | Đăng nhập, trả về `access_token`, `refresh_token` |
-| `POST` | `/api/v1/auth/refresh` | Cấp lại `access_token` mới |
-| `GET / POST` | `/api/v1/courses` | Lấy danh sách / tạo môn học của user |
-| `GET / PATCH / DELETE` | `/api/v1/courses/{id}` | Xem chi tiết / sửa / xóa môn học |
-| `POST` | `/api/v1/documents/upload` | Upload PDF (multipart + `course_id`), chạy ingest nền |
-| `GET` | `/api/v1/documents` | Danh sách PDF (lọc theo `course_id`) |
-| `GET` | `/api/v1/documents/{id}/status` | Kiểm tra trạng thái xử lý PDF |
-| `DELETE` | `/api/v1/documents/{id}` | Xóa PDF + file lưu trữ + toàn bộ chunks |
+| `POST` | `/api/v1/auth/register` | TV1 (`feature/auth`) |
+| `POST` | `/api/v1/auth/login` | TV1 (`feature/auth`) |
+| `POST` | `/api/v1/auth/refresh` | TV1 (`TokenAuthenticator`) |
+| `GET / POST` | `/api/v1/courses` | TV3 (`feature/courses`) |
+| `GET / PATCH / DELETE` | `/api/v1/courses/{id}` | TV3 (`feature/courses`) |
+| `POST` | `/api/v1/documents/upload` | TV3 (`feature/documents`) |
+| `GET` | `/api/v1/documents` | TV3 (`feature/documents`) |
+| `GET` | `/api/v1/documents/{id}/status` | TV3 (`feature/documents`) |
+| `DELETE` | `/api/v1/documents/{id}` | TV3 (`feature/documents`) |
 
 ---
 
-## 4. Tiêu Chí Hoàn Thành (Definition of Done)
-- [ ] `docker-compose up` khởi động PostgreSQL + `pgvector` và migration Alembic chạy sạch không lỗi.
-- [ ] Toàn bộ API Sprint 1 chạy pass bộ test Postman/pytest, có phân quyền theo `user_id`.
-- [ ] App Android build thành công, đăng nhập được, tạo môn, upload PDF và thấy trạng thái tự chuyển sang `READY`.
-- [ ] Xóa tài liệu từ Android xóa sạch file trên server và toàn bộ bản ghi trong `document_chunks`.
+## 4. Tiêu Chí Hoàn Thành (Definition of Done – Sprint 1)
+- [ ] Cấu trúc `smartstudyandroid/` chia rõ `core/` và `feature/`, tuân thủ chặt mô hình **MVVM** (`Route` ↔ `Screen` ↔ `ViewModel` ↔ `Repository`).
+- [ ] `SmartStudyTheme` (Light/Dark), Bottom Bar 5 tab và bộ Shared Components hoạt động đồng bộ, không hardcode màu/dp trong `feature/`.
+- [ ] App Android build thành công, chạy qua `BuildConfig.BASE_URL` kết nối `smart-study-backend/`, đăng nhập/refresh token mượt, tạo/sửa/xóa môn, upload PDF qua SAF và thấy trạng thái tự chuyển sang `READY`.
+- [ ] Xóa tài liệu từ Android có hộp thoại xác nhận, cập nhật ngay danh sách và xóa sạch trên server.
