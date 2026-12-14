@@ -1,14 +1,17 @@
 # Thiết Kế Giao Diện (UI/UX) – Smart Study Mobile
 
-## 1. Tổng Quan 9 Màn Hình Thiết Kế
+## 1. Tổng Quan 9 Cụm Màn Hình Thiết Kế (MVP Baseline)
+
+> [!NOTE]
+> Bộ 9 màn hình dưới đây là **khung chuẩn MVP** (Baseline). Trong quá trình phát triển, mỗi cụm có thể mở rộng thành nhiều màn hình con (VD: *Login / Register / Quên mật khẩu*, *Chi tiết môn học*, *Quiz Hub / Play / Result*, *Sessions / Chat*...) qua **Nested NavGraph** nội bộ theo đúng Feature Domain của thành viên phụ trách (chi tiết tại [README.md](./README.md#L28-L41)).
 
 ![Smart Study UI Screens Overview](./assets/ui-screens-overview.png)
 
 ---
 
-## 2. Ánh Xạ Màn Hình → Module Android, API Backend & Phân Công Sprint
+## 2. Ánh Xạ Cụm Màn Hình → Feature Domain, API Backend & Phân Công Sprint
 
-| STT | Màn hình | Mô tả chính | Module Android (`smartstudyandroid/`) | API Backend (`smart-study-backend/`) | Sprint & Phụ trách |
+| STT | Cụm màn hình | Mô tả chính (gồm màn con mở rộng) | Module Android (`smartstudyandroid/`) | API Backend (`smart-study-backend/`) | Sprint & Phụ trách |
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | **1** | **Onboarding / Welcome** | Giới thiệu ứng dụng (*"Học thông minh hơn mỗi ngày"*), nút **Bắt đầu học →** và **Đăng nhập** | `feature/auth` | `POST /auth/register`, `POST /auth/login` | Sprint 1 – **TV1** |
 | **2** | **Trang chủ (Home / Dashboard)** | Lời chào, tiến độ tuần, banner gọi nhanh **AI Gia sư**, mục **Tiếp tục học** theo môn, **Ôn tập hôm nay** (Quiz nhanh & Flashcards) | `feature/dashboard` | `GET /courses`, `GET /progress/summary`, `GET /flashcards/review` | Sprint 2 (khung) & Sprint 3 (data) – **TV2** |
