@@ -93,3 +93,9 @@ Mọi tính năng trong `smartstudyandroid/` bắt buộc tuân thủ cấu trú
 4. **MVVM & UDF nghiêm ngặt**: Không gọi API trực tiếp từ Composable; không truyền `NavController` vào `ViewModel`; mọi danh sách `LazyColumn`/`LazyRow` phải có `key` và đủ 4 trạng thái `Loading / Empty / Error / Success`.
 5. **Fallback AI**: Khi backend trả `fallback = true` hoặc lỗi `503`/timeout, Android phải hiển thị trạng thái fallback/lỗi rõ ràng kèm nút thử lại, không crash app.
 6. **Kiểm thử Backend sau khi vá lõi**: Mọi chỉnh sửa trong `smart-study-backend/` phải chạy pass `pytest` (`tests/test_api_and_rag.py`) trước khi merge.
+
+## 7. Lập kế hoạch và theo dõi thực tế
+
+Trước mỗi sprint, nhóm kiểm tra API và dữ liệu backend thực tế, chia backlog thành đầu việc có người phụ trách, phụ thuộc, tiêu chí nghiệm thu và ước lượng; đối chiếu với thời gian thực có của từng thành viên. Giữ 15–20% năng lực làm buffer, ưu tiên luồng MVP và báo sớm khi vượt năng lực. Kiểm thử và review xuyên suốt mỗi sprint; mục chưa đạt được ghi nhận, phân công và đưa vào kế hoạch tiếp theo.
+
+Quy tắc làm việc chung: [Coding convention](./coding_convention.md).

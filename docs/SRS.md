@@ -118,7 +118,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | **FR-S3.1** | Flashcards Gen | Người dùng tạo bộ flashcard (`1–20` thẻ) từ môn học hoặc tài liệu đã `READY`. Mỗi thẻ gồm `front`, `back` và nguồn `source_document_id`, `source_page`. | `POST /api/v1/flashcards/generate` · `feature/flashcards` | TV4 |
 | **FR-S3.2** | Spaced Repetition | Hệ thống trả về các thẻ đến hạn ôn (`next_review_at <= now()`). Android hiển thị thẻ lật 3D (`300ms`) và chỉ mở khóa 4 nút `again` / `hard` / `good` / `easy` sau khi người dùng lật xem mặt sau. | `GET /api/v1/flashcards/review`, `POST /api/v1/flashcards/{id}/review` · `feature/flashcards` | TV4 |
-| **FR-S3.3** | Progress | Tổng hợp số môn học, số tài liệu `READY`, tổng số bài quiz đã làm, điểm trung bình, số thẻ flashcard đến hạn, `streak_days`, chuỗi hoạt động 7 ngày (`T2–CN`) để vẽ biểu đồ cột `Canvas`, tiến độ từng môn và Top 5 **chủ đề yếu** có nút nhảy sang ôn tập (`ProgressService`). | `GET /api/v1/progress/summary` · `feature/progress`, `feature/dashboard` | TV2 |
+| **FR-S3.3** | Progress | Tổng hợp số môn học, số tài liệu `READY`, tổng số bài quiz đã làm, điểm trung bình, số thẻ flashcard đến hạn, `streak_days`, chuỗi hoạt động 7 ngày gần nhất để vẽ biểu đồ cột `Canvas`, tiến độ từng môn và Top 5 **chủ đề yếu** có nút nhảy sang ôn tập (`ProgressService`). | `GET /api/v1/progress/summary` · `feature/progress`, `feature/dashboard` | TV2 |
 | **FR-S3.4** | Profile & Cache | Màn hình Cá nhân hiển thị thông tin user, thống kê tổng quan, chuyển đổi Light/Dark Mode (DataStore) và Đăng xuất (xóa token + Room cache). Hoàn thiện Room cache cho danh sách môn học, tài liệu, phiên chat. | `core/database` (Room), `core/datastore` · `feature/profile` | TV1, TV3 |
 | **FR-S3.5** | Audit & QA | Rà soát toàn bộ Pre-Delivery Checklist (`design-rule.md`), hoàn thiện Unit Test ViewModel (`src/test`) và Compose UI Test (`src/androidTest`); kiểm thử E2E trên điện thoại thật qua IP LAN. | `smartstudyandroid/app/src/test`, `androidTest` | TV1, TV2, TV3, TV4 |
 
@@ -170,3 +170,9 @@ flowchart LR
 | **Sprint 1** | 1. Đăng ký, đăng nhập, refresh token thành công trên Android & Swagger.<br>2. Tạo/sửa/xóa môn học hoạt động và cách ly theo `user_id`.<br>3. Upload PDF hợp lệ → trạng thái chuyển `UPLOADED → PROCESSING → READY`; upload file `.txt` hoặc `> 20 MB` bị từ chối.<br>4. Xóa tài liệu xóa sạch file đĩa, `document_chunks` trong PostgreSQL và vectors trong ChromaDB. |
 | **Sprint 2** | 1. Hỏi đáp nội dung có trong PDF (VD: `Giao_trinh_Java_OOP_PTIT.pdf`) trả câu trả lời đúng ngữ cảnh kèm `citations` khớp tên file và số trang thực tế.<br>2. Hỏi chéo môn hoặc ngoài tài liệu không bịa citation.<br>3. Ngắt kết nối LLM vẫn trả về fallback an toàn và đoạn trích tham khảo.<br>4. Sinh quiz 4 đáp án, làm bài, chấm điểm và xem lại giải thích + nguồn trang end-to-end. |
 | **Sprint 3** | 1. Sinh flashcard và ôn tập cập nhật `next_review_at` chính xác theo 4 mức `again/hard/good/easy`.<br>2. Progress Dashboard hiển thị đúng điểm TB, tiến độ môn và chủ đề yếu từ các câu trả lời sai.<br>3. Bộ test `pytest` backend và Android Unit Test pass 100%.<br>4. Chạy demo thông suốt trên điện thoại Android thật kết nối backend qua IP LAN. |
+
+### 7.1. Quy ước thống nhất khi nghiệm thu
+- Hoạt động bảy ngày là bảy ngày lịch gần nhất tính cả hôm nay, theo múi giờ thiết bị; nhãn biểu đồ thể hiện thứ tương ứng. Nhóm thống nhất cách truyền múi giờ giữa API và ứng dụng trước khi triển khai.
+- Thời gian học chỉ hiển thị khi có nguồn thời lượng đáng tin cậy và thống nhất đơn vị; không suy ra thời lượng từ số lượt hoạt động.
+- Các chỉ tiêu NFR được kiểm tra và ghi lại điều kiện đo, kết quả và ngoại lệ trong quá trình nghiệm thu; các bước cụ thể nằm trong tài liệu từng sprint.
+

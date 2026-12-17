@@ -73,3 +73,8 @@ Xây dựng nền tảng **Android Jetpack Compose + MVVM + Hilt** và cấu tr�
 - [ ] App Android build thành công, chạy qua `BuildConfig.BASE_URL` kết nối `smart-study-backend/`, đăng nhập/refresh token mượt, tạo/sửa/xóa môn, upload PDF qua SAF và thấy trạng thái tự chuyển sang `READY`.
 - [ ] Xóa tài liệu hoặc xóa môn học xóa sạch dữ liệu trên DB, ChromaDB và file PDF vật lý trên đĩa (`pytest` pass 100%).
 - [ ] Quỹ buffer cuối Sprint (~15–20%) dùng để rà soát PR chéo và bổ sung màn phụ phát sinh (nếu có) trong domain.
+
+## 5. Kiểm thử và nghiệm thu bổ sung
+- [ ] Kiểm thử email trùng, đăng nhập sai, refresh thành công và thất bại; kiểm tra cách ly dữ liệu giữa hai tài khoản.
+- [ ] Kiểm thử PDF sai định dạng, quá 20 MB, ingest thất bại và xóa môn/tài liệu; ghi môi trường và kết quả.
+- [ ] Kiểm tra bốn trạng thái UI; viết test và review ngay trong sprint. Đối chiếu API thực tế, ghi nhận và phân công xử lý endpoint còn thiếu.

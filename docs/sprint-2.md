@@ -18,7 +18,7 @@ Hoàn thiện toàn bộ **luồng học tập AI cốt lõi** trên Frontend An
 - [ ] **Data Layer (`feature/quiz`)**:
   - Implement `QuizApi` & `QuizRepositoryImpl` (`POST /quizzes/generate`, `GET /quizzes`, `GET /quizzes/{id}`, `POST /quizzes/{id}/submit`), xử lý lỗi `503`/timeout.
 - [ ] **ViewModel Layer**:
-  - `QuizConfigViewModel` (`QuizConfigUiState`, `QuizConfigUiEvent`): chọn môn/tài liệu qua `CourseDocumentPickerSheet`, số câu (`5/10/15`), chủ đề tùy chọn, xem lịch sử quiz.
+  - `QuizConfigViewModel` (`QuizConfigUiState`, `QuizConfigUiEvent`): chọn môn/tài liệu qua `CourseDocumentPickerSheet`, số câu từ `1–20` (gợi ý `5/10/15`), chủ đề tùy chọn, xem lịch sử quiz.
   - `QuizPlayViewModel` (`QuizPlayUiState`, `QuizPlayUiEvent`): quản lý câu hỏi hiện tại (`SavedStateHandle`), bộ đếm thời gian, đáp án đã chọn.
   - `QuizResultViewModel`: hiển thị điểm số, tỷ lệ đúng, giải thích từng câu + nguồn trang.
 - [ ] **Compose View & Nested Nav (`QuizNavGraph.kt`)**:
@@ -77,3 +77,10 @@ Hoàn thiện toàn bộ **luồng học tập AI cốt lõi** trên Frontend An
 - [ ] Hỏi câu ngoài tài liệu trả lời rõ không tìm thấy trong giáo trình, không gắn nhầm citation nhờ ngưỡng lọc `distance`.
 - [ ] Ngắt kết nối LLM/Gemini không làm crash app; `Tutor` hiển thị thông báo fallback rõ ràng và giữ nguyên đoạn trích tìm được; `Quiz` không sinh bài 0 câu và hiển thị nút thử lại hợp lý.
 - [ ] Tạo Quiz, làm bài (1 câu/màn hình), nộp bài, xem điểm & giải thích nguồn trang chạy trọn vẹn theo chuẩn MVVM + Nested NavGraph; quỹ buffer ~15–20% cuối Sprint xử lý tốt màn con phát sinh (nếu có).
+
+## 5. Kiểm thử và nghiệm thu bổ sung
+- [ ] Tạo phiên, xem lại lịch sử và gửi helpful/unhelpful; kiểm tra cách ly giữa hai tài khoản.
+- [ ] Kiểm thử số câu quiz 1 và 20, đầu vào ngoài phạm vi, tài liệu chưa READY và lỗi LLM; kiểm tra điểm, giải thích và nguồn.
+- [ ] Kiểm tra cảnh báo AI chỉ mang tính tham khảo, bốn trạng thái UI, mất mạng và hết phiên; viết test cho thay đổi backend và ViewModel trong sprint.
+- [ ] Xác minh endpoint PDF và hợp đồng API trước khi tích hợp; theo dõi và phân công phần backend còn thiếu.
+
