@@ -1,17 +1,21 @@
-# Sprint 2 (Tuần 3–4): RAG Tutor (Citation), PDF Reader, Quiz Engine & Home Dashboard
+# Sprint 2 (tuần 3–4) – Hỏi đáp, đọc giáo trình và làm trắc nghiệm
 
-## 1. Mục Tiêu Sprint
-Hoàn thiện toàn bộ **luồng học tập AI cốt lõi** trên Frontend **Flutter (Material 3 + MVVM + Nested Feature Routing)**, đồng thời **vá triệt để các lỗi/thiếu sót lõi Backend RAG, Quiz và PDF** liên quan trực tiếp tới từng màn hình:
-1. **AI Gia sư (RAG Tutor)**: Hỏi đáp bám sát tài liệu PDF đã `READY`, lọc ngưỡng tương đồng để không bịa citation, hiển thị **Citation Chips** mở BottomSheet đoạn trích, đánh giá 👍/👎 và xử lý Fallback an toàn.
-2. **Xem tài liệu (PDF Reader)**: Tải file PDF từ server và mở đúng số trang từ Citation/Thư viện, highlight trích dẫn, thanh thao tác nhanh **Hỏi AI / Tóm tắt / Tạo Quiz**.
-3. **Luyện tập (Quiz Engine)**: Tạo bài trắc nghiệm (chặn tạo quiz rỗng khi LLM lỗi), làm bài 1 câu/màn hình, nộp bài, chấm điểm và xem lại giải thích kèm nguồn trang.
-4. **Trang chủ (Home Dashboard)**: Dựng hoàn chỉnh giao diện trang chủ nối danh sách môn học thật & lối tắt 1 chạm tới các tính năng AI.
+## 1. Chức năng cần trình diễn
 
----
+Từ Trang chủ, sinh viên mở một môn, hỏi về nội dung giáo trình, kiểm chứng câu trả lời trên đúng trang PDF rồi làm bài trắc nghiệm.
 
-## 2. Phân Công Chi Tiết Theo Mô Hình MVVM + Vá Lõi Backend (4 Thành Viên)
+| Người phụ trách | Chức năng | Cách kiểm tra khi demo | Yêu cầu |
+|---|---|---|---|
+| TV1 | Tạo, làm và xem lại bài trắc nghiệm | Nộp bài có cả câu đúng và sai. Đối chiếu điểm, lời giải và trang nguồn. | FR-S2.6–7 |
+| TV2 | Trang chủ học tập | Mở Trang chủ, chọn môn, thử lối tắt Gia sư và Trắc nghiệm. | FR-S2.8 |
+| TV3 | Đọc và tra cứu giáo trình | Mở cùng PDF từ Thư viện và từ trích dẫn. Đối chiếu trang đầu, trang cuối và thử nút Hỏi AI. | FR-S2.5 |
+| TV4 | Hỏi đáp theo tài liệu | Hỏi một câu có trong bài, kiểm tra nguồn, xem lại cuộc trò chuyện và đánh giá câu trả lời. | FR-S2.1–4 |
 
-### TV1 – Account & Quiz Domain (`lib/features/quiz`) + Vá Lỗi Quiz Backend
+Xem [câu hỏi vấn đáp và các tình huống lỗi](./phan-cong-chuc-nang.md).
+
+## 2. Công việc triển khai và kiểm thử
+
+### TV1 – Tạo, làm và xem lại bài trắc nghiệm
 - [ ] **Vá lỗi Quiz Service (`smart-study-backend/app/services/quiz/quiz_service.py`)**:
   - Với cả hai trường hợp có và không có `topic`, lọc bắt buộc `Document.status == DocumentStatus.READY` (và lấy chunk phân bố đều thay vì chỉ lấy các chunk đầu).
   - Kiểm tra số câu hỏi hợp lệ sau khi parse JSON LLM (`len(options) == 4`): nếu bằng `0`, **không commit `Quiz` rỗng** vào DB mà raise `503 Service Unavailable` để ứng dụng Flutter hiện nút thử lại.
@@ -24,7 +28,7 @@ Hoàn thiện toàn bộ **luồng học tập AI cốt lõi** trên Frontend **
 - [ ] **Flutter View & Nested Nav (`quiz_routes.dart`)**:
   - `QuizHubScreen` (danh sách quiz + cấu hình tạo mới), `QuizPlayScreen` (1 câu/màn hình, thanh tiến trình, radio card toàn chiều ngang `double.infinity`, Câu trước/Tiếp theo/Nộp bài), `QuizResultScreen` (đúng/sai, giải thích, `CitationChip` nhảy sang PDF Reader). Tự mở rộng thêm màn con trong `quiz_routes.dart` nếu phát sinh.
 
-### TV2 – Dashboard & Analytics Domain (`lib/features/dashboard`)
+### TV2 – Trang chủ học tập
 - [ ] **Data & ViewModel Layer**:
   - `DashboardRepository` (Sprint 2 nối `GET /courses` thật + hiển thị trạng thái chờ dữ liệu thống kê chờ `GET /progress/summary` ở Sprint 3).
   - `DashboardViewModel` (state bất biến, sự kiện điều hướng 1 chạm).
@@ -35,7 +39,7 @@ Hoàn thiện toàn bộ **luồng học tập AI cốt lõi** trên Frontend **
     3. **Tiếp tục học** (tối đa 3 môn gần nhất + nút *Xem tất cả*) & **Ôn tập hôm nay** (Quiz nhanh ở S2, mở Flashcards từ S3).
   - Đảm bảo đủ 4 trạng thái (`Loading`, `Empty`, `Error`, `Success`) và padding đáy `88` tránh bị Bottom Bar che.
 
-### TV3 – Library & Reader Domain (`lib/features/reader`) + Endpoint PDF File
+### TV3 – Đọc và tra cứu giáo trình
 - [ ] **Bổ sung Endpoint tải file PDF (`smart-study-backend/app/api/documents.py`)**:
   - Thêm `GET /api/v1/documents/{document_id}/file` (kiểm tra `current_user.id`, kiểm tra file tồn tại, trả `FileResponse` `application/pdf`) để app Flutter tải và render trang PDF thực tế.
 - [ ] **Data & ViewModel Layer (`lib/features/reader/data/`)**:
@@ -44,7 +48,7 @@ Hoàn thiện toàn bộ **luồng học tập AI cốt lõi** trên Frontend **
 - [ ] **Flutter View & Nested Nav (`library_routes.dart`)**:
   - `PdfReaderScreen`: hiển thị trang PDF thoáng (`padding: 16`), hỗ trợ chuyển trang / zoom, banner/highlight đoạn trích dẫn từ Citation, thanh thao tác nổi ở đáy màn hình (**Hỏi AI / Tóm tắt / Tạo Quiz**) trong vùng ngón cái truyền `courseId` + `documentId` + `page` sang Tutor/Quiz.
 
-### TV4 – AI Interactive Domain (`lib/features/tutor`) + Vá Lõi RAG Core & LLM Client
+### TV4 – Hỏi đáp theo tài liệu
 - [ ] **Vá lõi RAG & LLM Client (`smart-study-backend/`)**:
   - **[rag_service.py](../smart-study-backend/app/services/rag/rag_service.py) & [vector_store.py](../smart-study-backend/app/core/vector_store.py)**: thêm ngưỡng lọc cosine `distance` (`similarity threshold`) để câu hỏi ngoài tài liệu không trả về chunk/citation sai lệch; bảo vệ trường hợp `collection.count() == 0` hoặc số phần tử ít hơn `top_k`.
   - **[llm_client.py](../smart-study-backend/app/services/rag/llm_client.py)**: bổ sung retry với backoff nhẹ khi gặp `429` hoặc timeout tạm thời trước khi chuyển sang `LLMError` fallback.

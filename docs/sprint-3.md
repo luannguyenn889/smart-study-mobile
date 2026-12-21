@@ -1,17 +1,21 @@
-# Sprint 3 (Tuần 5–6): Flashcards, Progress Analytics, Profile, Cache & QA
+# Sprint 3 (tuần 5–6) – Ôn tập, theo dõi tiến độ và quản lý hồ sơ
 
-## 1. Mục Tiêu Sprint
-Hoàn thiện toàn bộ **các cụm màn hình MVP** (và màn con phát sinh theo từng Feature Domain) trên **Flutter + MVVM**, khép kín vòng học tập cá nhân và kiểm thử bàn giao:
-1. **Flashcards (Cụm 07)**: Sinh thẻ từ tài liệu và ôn tập với thẻ lật 3D theo 4 mức `Chưa nhớ / Khó / Gần nhớ / Rất dễ` (`again / hard / good / easy`).
-2. **Tiến độ học tập (Cụm 08) & Home Dashboard**: Nâng cấp backend `/progress/summary` bổ sung `streak_days` + dữ liệu 7 ngày gần nhất, vẽ biểu đồ cột (`CustomPaint` / chart widget) và mục **Kiến thức cần cải thiện** nhảy nhanh sang ôn tập.
-3. **Cá nhân & Cài đặt (Cụm 09)**: Thông tin người dùng, chuyển đổi Light/Dark Mode, Đăng xuất sạch sẽ.
-4. **Offline Cache, UI/UX Audit & Kiểm thử**: Local Offline Cache mượt, kiểm duyệt 100% checklist tại [design-rule.md](./design-rule.md), Unit/Widget Test (`test/`) + Integration Test (`integration_test/`) + demo trên điện thoại thật (Android / iOS) qua IP LAN.
+## 1. Chức năng cần trình diễn
 
----
+Sinh viên ôn thẻ đến hạn, xem kết quả học tập và chọn chủ đề cần luyện thêm. Nhóm kiểm tra dữ liệu khi mất mạng và khi đổi tài khoản.
 
-## 2. Phân Công Chi Tiết Theo Mô Hình MVVM + Backend Support (4 Thành Viên)
+| Người phụ trách | Chức năng | Cách kiểm tra khi demo | Yêu cầu |
+|---|---|---|---|
+| TV1 | Hồ sơ và cài đặt | Đổi giao diện, mở lại ứng dụng để kiểm tra rồi đăng xuất. | FR-S3.4 |
+| TV2 | Theo dõi tiến độ học tập | Đối chiếu điểm với bài vừa làm, chọn một chủ đề yếu và mở đúng bài ôn. | FR-S3.3 |
+| TV3 | Xem dữ liệu đã lưu khi mất mạng | Mở danh sách môn, tắt mạng, xem lại rồi kết nối để cập nhật. Đổi tài khoản để kiểm tra cách ly. | FR-S3.4 |
+| TV4 | Tạo và ôn thẻ ghi nhớ | Lật thẻ, xem nguồn, chọn một trong bốn mức và kiểm tra lịch ôn được cập nhật. | FR-S3.1–2 |
 
-### TV1 – Account & Quiz Domain (`lib/features/profile`), Network Hardening & Unit Tests
+Cả nhóm cùng kiểm thử và demo trên điện thoại thật theo FR-S3.5. Xem [câu hỏi vấn đáp và các tình huống lỗi](./phan-cong-chuc-nang.md).
+
+## 2. Công việc triển khai và kiểm thử
+
+### TV1 – Hồ sơ và cài đặt
 - [ ] **Cụm màn 09 – Cá nhân & Cài đặt (`lib/features/profile` theo MVVM)**:
   - **Data**: nối `GET /api/v1/auth/me` + lưu `ThemeMode` trong `lib/core/storage`.
   - **ViewModel**: `ProfileViewModel` (chuyển Dark/Light mode realtime, gọi lại luồng đăng xuất của Sprint 1 và kiểm tra dọn cache mở rộng).
@@ -21,7 +25,7 @@ Hoàn thiện toàn bộ **các cụm màn hình MVP** (và màn con phát sinh 
 - [ ] **Unit Test (`smart-study-flutter/test/`)**:
   - Viết Unit Test cho `AuthViewModel`, `QuizPlayViewModel`, `ProfileViewModel`, và Refresh Token Interceptor (dùng mock HTTP adapter/client).
 
-### TV2 – Dashboard & Analytics Domain (`lib/features/progress`) + Nâng Cấp Progress API
+### TV2 – Theo dõi tiến độ học tập
 - [ ] **Bổ sung dữ liệu Streak & Biểu đồ 7 ngày (`smart-study-backend/`)**:
   - Cập nhật [progress_service.py](../smart-study-backend/app/services/progress/progress_service.py) & [progress.py](../smart-study-backend/app/schemas/progress.py): bổ sung `streak_days` và mảng hoạt động 7 ngày gần nhất (tổng hợp từ `QuizAttempt.submitted_at` và `FlashcardReview.reviewed_at` / `StudySession`) vào `ProgressSummaryResponse`.
 - [ ] **Cụm màn 08 – Tiến độ học tập (`lib/features/progress` theo MVVM)**:
@@ -36,7 +40,7 @@ Hoàn thiện toàn bộ **các cụm màn hình MVP** (và màn con phát sinh 
 - [ ] **Unit Test (`smart-study-flutter/test/`)**:
   - Viết Unit Test cho `DashboardViewModel`, `ProgressViewModel`.
 
-### TV3 – Library & Reader Domain: Offline Cache Hoàn Chỉnh, UI/UX Audit & Unit Tests
+### TV3 – Xem dữ liệu đã lưu khi mất mạng
 - [ ] **Hoàn thiện Local Offline Cache (`lib/core/database/` và repository Thư viện)**:
   - Đảm bảo `Courses`, `Documents`, `ChatSessions`, `ProgressSummary` hiển thị cache tức thì khi mở app và đồng bộ lại khi có mạng (`RefreshIndicator`).
 - [ ] **Pre-Delivery UI/UX & Accessibility Audit toàn app**:
@@ -49,7 +53,7 @@ Hoàn thiện toàn bộ **các cụm màn hình MVP** (và màn con phát sinh 
 - [ ] **Unit Test (`smart-study-flutter/test/`)**:
   - Viết Unit Test cho `LibraryViewModel` (`Courses`/`Documents`) và `PdfReaderViewModel`.
 
-### TV4 – AI Interactive Domain (`lib/features/flashcards`), Widget/Integration Tests & LAN E2E Demo
+### TV4 – Tạo và ôn thẻ ghi nhớ
 - [ ] **Cụm màn 07 – Flashcards & Spaced Repetition (`lib/features/flashcards` theo MVVM)**:
   - **Data**: `FlashcardApi`, `FlashcardRepositoryImpl` (`POST /flashcards/generate`, `GET /flashcards/review`, `POST /flashcards/{id}/review`).
   - **ViewModel**: `FlashcardsViewModel` (danh sách thẻ đến hạn, `isFlipped`, thẻ hiện tại, bộ đếm tiến độ phiên ôn tập, tổng kết phiên).

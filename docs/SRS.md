@@ -14,15 +14,18 @@
 ## 1. Giới Thiệu (Introduction)
 
 ### 1.1. Mục đích
-Tài liệu **SRS (Software Requirements Specification)** đặc tả đầy đủ các yêu cầu chức năng, yêu cầu phi chức năng, giao diện, dữ liệu và lộ trình bàn giao theo **3 Sprint (6 tuần)** cho hệ thống **Smart Study – AI Learning Assistant**. Trên nền Backend FastAPI (`smart-study-backend/`) hiện có và các phần bổ sung theo sprint, cả 4 thành viên (`TV1`, `TV2`, `TV3`, `TV4`) tập trung triển khai Frontend **Flutter (Dart + Material 3 + MVVM)** theo chuẩn thống nhất tại [Kế hoạch 3 Sprint](./README.md).
 
-### 1.2. Phạm vi sản phẩm (Scope)
-Smart Study là ứng dụng học tập cá nhân đa nền tảng (Android / iOS, ưu tiên kiểm thử trên Android & iOS) xây dựng bằng Flutter giúp sinh viên:
-1. Quản lý môn học và kho tài liệu PDF theo từng môn.
-2. Hỏi đáp theo giáo trình với trợ lý AI (**RAG Tutor**) có trích dẫn nguồn xác thực (tên tài liệu, số trang, đoạn trích).
-3. Sinh bài kiểm tra trắc nghiệm (**Quiz**) 4 đáp án từ tài liệu, làm bài, chấm điểm tự động và xem lại giải thích kèm nguồn trang.
-4. Ôn tập kiến thức bằng **Flashcards** kết hợp thuật toán lặp lại ngắt quãng (**Spaced Repetition**: `Again / Hard / Good / Easy`).
-5. Theo dõi **Tiến độ học tập (Progress Dashboard)** và phát hiện chủ đề yếu cần cải thiện.
+Tài liệu này mô tả những việc sinh viên có thể làm trên Smart Study và cách nhóm kiểm tra kết quả sau mỗi sprint. Xem [phân công theo thành viên](./phan-cong-chuc-nang.md) để chuẩn bị demo.
+
+### 1.2. Sinh viên dùng Smart Study để làm gì?
+
+1. Đăng ký, đăng nhập, quản lý hồ sơ và đăng xuất trên thiết bị dùng chung.
+2. Tạo môn, tải giáo trình PDF lên và theo dõi khi nào tài liệu sẵn sàng.
+3. Đặt câu hỏi, xem đoạn trích và mở đúng trang để kiểm chứng câu trả lời.
+4. Làm bài trắc nghiệm, xem điểm và tìm hiểu vì sao từng đáp án đúng hoặc sai.
+5. Lật thẻ ghi nhớ, tự đánh giá và ôn lại khi đến hạn.
+6. Xem tiến độ, nhận biết chủ đề yếu và chọn nội dung để luyện thêm.
+
 
 ### 1.3. Ngoài phạm vi MVP (Giai đoạn 3 – Future Scope)
 Các tính năng sau được ghi nhận cho giai đoạn mở rộng, **không** triển khai trong 3 Sprint MVP:
@@ -79,8 +82,7 @@ flowchart LR
 
 > **Quy ước mã yêu cầu**: `FR-S<Sprint>.<Số>` (Ví dụ: `FR-S1.1` là yêu cầu chức năng thuộc Sprint 1).
 
-### 3.1. Sprint 1 (Tuần 1–2): Core MVVM, Design System, Auth & Thư viện PDF
-*Mục tiêu: Hoàn thiện hạ tầng Flutter MVVM, Design System, xác thực người dùng, quản lý môn học và tích hợp luồng upload/polling PDF.*
+### 3.1. Sprint 1 (tuần 1–2) – Tài khoản, điều hướng và thư viện tài liệu
 
 | Mã YC | Nhóm | Mô tả yêu cầu chi tiết | Endpoint / Module liên quan | Phụ trách |
 | :--- | :--- | :--- | :--- | :--- |
@@ -97,8 +99,7 @@ flowchart LR
 
 **Nghiệm thu phiên và dữ liệu cục bộ (FR-S1.2–3, FR-S1.7)**. Từ S1, TV1 cho phép đăng xuất tại tab Cá nhân và xóa token khi kết thúc phiên. TV3 cách ly cache theo tài khoản và dọn dữ liệu phiên cũ. TV2 đưa người dùng về Login và chặn truy cập màn riêng tư qua Back. S3 tích hợp lại chức năng này vào hồ sơ đầy đủ.
 
-### 3.2. Sprint 2 (Tuần 3–4): RAG Tutor (Citation), PDF Reader, Quiz Engine & Home
-*Mục tiêu: Hoàn thiện các luồng AI cốt lõi trên Flutter (MVVM) — Hỏi đáp theo giáo trình có trích dẫn nguồn, PDF Reader, Hệ thống Quiz và khung Home Dashboard.*
+### 3.2. Sprint 2 (tuần 3–4) – Hỏi đáp, đọc giáo trình và làm trắc nghiệm
 
 | Mã YC | Nhóm | Mô tả yêu cầu chi tiết | Endpoint / Module liên quan | Phụ trách |
 | :--- | :--- | :--- | :--- | :--- |
@@ -113,8 +114,7 @@ flowchart LR
 
 ---
 
-### 3.3. Sprint 3 (Tuần 5–6): Flashcards, Progress Analytics, Profile, Cache & QA
-*Mục tiêu: Khép kín vòng học tập cá nhân với Flashcards lật 3D (SM-2), Progress Dashboard, Profile/Dark Mode, Offline Cache và kiểm thử toàn diện.*
+### 3.3. Sprint 3 (tuần 5–6) – Ôn tập, theo dõi tiến độ và quản lý hồ sơ
 
 | Mã YC | Nhóm | Mô tả yêu cầu chi tiết | Endpoint / Module liên quan | Phụ trách |
 | :--- | :--- | :--- | :--- | :--- |

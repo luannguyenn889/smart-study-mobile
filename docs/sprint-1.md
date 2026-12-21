@@ -1,16 +1,21 @@
-# Sprint 1 (Tuần 1–2): Core MVVM, Design System, Auth & Thư viện PDF
+# Sprint 1 (tuần 1–2) – Tài khoản, điều hướng và thư viện tài liệu
 
-## 1. Mục Tiêu Sprint
-Xây dựng nền tảng **Flutter (Dart + Material 3 + MVVM)** và cấu trúc **Nested Feature Routing** để 4 thành viên làm việc song song không xung đột, thiết lập `SmartStudyTheme` (Material 3) + `NavigationBar` 5 tab, và hoàn thiện luồng end-to-end đầu tiên với Backend:
-**Onboarding → Đăng ký / Đăng nhập (JWT + Refresh Token) → Quản lý môn học (CRUD) → Upload PDF (`file_picker`) → Polling trạng thái `READY`**.
+## 1. Chức năng cần trình diễn
 
----
+Sinh viên đăng nhập, tạo môn và tải giáo trình lên. Cuối sprint, nhóm kiểm tra việc đổi tài khoản trên cùng điện thoại. TV4 trình diễn phần chọn tài liệu và xem trích dẫn bằng dữ liệu mẫu.
 
-Các mục Auth thuộc FR-S1.1–3, Thư viện thuộc FR-S1.4–7. TV1, TV2 và TV4 cùng bàn giao FR-S1.8 theo phần việc dưới đây.
+| Người phụ trách | Chức năng | Cách kiểm tra khi demo | Yêu cầu |
+|---|---|---|---|
+| TV1 | Đăng ký, đăng nhập và đăng xuất | Đăng nhập rồi đăng xuất. Kiểm tra nút Quay lại không mở dữ liệu cũ. | FR-S1.1–3, FR-S1.8 |
+| TV2 | Điều hướng và giao diện chung | Chuyển qua 5 tab, mở Thư viện rồi đăng xuất. Thử mở lại màn hình cần đăng nhập. | FR-S1.8 |
+| TV3 | Quản lý môn và tải PDF | Mở chi tiết môn, tải PDF, xem trạng thái rồi xóa tài liệu và môn thử nghiệm. | FR-S1.4–7 |
+| TV4 | Chọn tài liệu và xem trích dẫn | Dùng bản mẫu để chọn PDF, xem tên tệp, trang và đoạn trích. Kiểm tra số trang được chuyển đi khi bấm mở. | FR-S1.8 |
 
-## 2. Phân Công Chi Tiết Theo Mô Hình MVVM (4 Thành Viên)
+Xem [câu hỏi vấn đáp và các tình huống lỗi](./phan-cong-chuc-nang.md).
 
-### TV1 – Core Infra (`network` / `storage` / `common`) & Account Domain (`lib/features/auth`)
+## 2. Công việc triển khai và kiểm thử
+
+### TV1 – Đăng ký, đăng nhập và đăng xuất
 - [ ] **Cấu hình `pubspec.yaml` & hạ tầng dự án (`smart-study-flutter/`)**:
   - Cấu hình các package theo [quy ước Flutter](./coding_convention.md), commit `pubspec.yaml` và `pubspec.lock`.
   - Cấu hình `BASE_URL` qua `--dart-define=BASE_URL=...` (mặc định `http://10.0.2.2:8000/api/v1` cho Android Emulator, `http://localhost:8000/api/v1` cho iOS Simulator/Web, IP LAN cho máy thật).
@@ -27,7 +32,7 @@ Các mục Auth thuộc FR-S1.1–3, Thư viện thuộc FR-S1.4–7. TV1, TV2 v
 - [ ] **Phiên đăng nhập (FR-S1.1–FR-S1.3)**. Sau đăng ký chuyển sang Login. Lấy `GET /auth/me` sau đăng nhập và khi khôi phục phiên. Nhiều lỗi 401 cùng phiên chỉ kích hoạt một lần refresh đồng thời. Thử lại mỗi yêu cầu tối đa một lần, loại trừ các API đăng nhập, đăng ký và refresh.
 - [ ] **Đăng xuất tối thiểu**. TV1 đặt nút xác nhận ở tab Cá nhân. Khi đăng xuất hoặc refresh bị từ chối, vô hiệu hóa phiên, bỏ phản hồi đến muộn, xóa token và state, gọi `clearUserData(userId)` của TV3 và báo trạng thái cho router TV2. S3 dùng lại luồng này trong Profile.
 
-### TV2 – Design System (`lib/core/designsystem`) & Nested Navigation Shell (`lib/app/navigation`)
+### TV2 – Điều hướng và giao diện chung
 - [ ] **Design System theo [design-rule.md](./design-rule.md) (`lib/core/designsystem/`)**:
   - Định nghĩa `SmartStudyTheme` (Light Mode & Dark Mode `ThemeData` / `ColorScheme` / `ThemeExtension`), Typography (`Plus Jakarta Sans`/`Inter`, `JetBrains Mono`), Spacing/Radius tokens.
   - Xây dựng các stateless widget tái sử dụng: `SmartStudyTopBar`, `SmartStudyCard`, `PrimaryButton`, `StatusBadge` (`UPLOADED` / `PROCESSING` / `READY` / `FAILED`), `LoadingSkeleton` (shimmer), `EmptyStateView`, `ErrorRetryView`.
@@ -36,7 +41,7 @@ Các mục Auth thuộc FR-S1.1–3, Thư viện thuộc FR-S1.4–7. TV1, TV2 v
   - Xây dựng shell điều hướng & **Bottom `NavigationBar` 5 tab**: `Home` · `Thư viện` · `Luyện tập` · `Tiến độ` · `Cá nhân` (touch target `≥ 48`, tôn trọng `SafeArea`).
   - Tạo sẵn các route placeholder để mỗi TV tự mở rộng màn hình con trong `lib/features/<tên>/navigation/` nội bộ mà không sửa đè router gốc.
 
-### TV3 – Local Offline Cache (`lib/core/database`), Library Domain (`lib/features/courses`, `lib/features/documents`) & Backend Cleanup
+### TV3 – Quản lý môn và tải PDF
 - [ ] **Local Offline Cache Core (`lib/core/database/`)**:
   - Thiết kế schema cache cục bộ (`courses`, `documents` và bảng bổ sung ở Sprint 2–3) phục vụ hiển thị tức thì danh sách môn học và tài liệu.
   - Phân vùng cache theo `user_id`, chỉ đọc sau khi xác định tài khoản. Triển khai `clearUserData(userId)` theo giao diện TV1 cung cấp và bỏ kết quả bất đồng bộ của phiên cũ.
@@ -51,7 +56,7 @@ Các mục Auth thuộc FR-S1.1–3, Thư viện thuộc FR-S1.4–7. TV1, TV2 v
 
   - Rà soát [delete_document](../smart-study-backend/app/services/documents/document_service.py). Xử lý lỗi xóa file thay vì bỏ qua `OSError`. Cả hai luồng phải báo lỗi và giữ thông tin để thử lại nếu dọn file thất bại. Cập nhật cache sau khi xóa thành công.
 
-### TV4 – AI Data Contracts, Shared AI Widgets & Prototype UI
+### TV4 – Chọn tài liệu và xem trích dẫn
 - [ ] **Chuẩn hóa Data Layer dùng chung cho cụm AI (`lib/features/tutor/data/` và `lib/features/flashcards/data/`)**:
   - Đối chiếu `smart-study-backend/app/schemas/` để khai báo đầy đủ DTO/Models và Repository Interfaces cho `Chat` (`POST /chat`, `sessions`, `messages`, `feedback`), `Flashcard` (`generate`, `review`). Dùng HTTP client của TV1.
   - Tạo fake repository cho Tutor và Flashcards. Giao mẫu JSON Quiz cho TV1 và Progress cho TV2 trong `test/fixtures/`. TV1 và TV2 tự viết DTO, repository và fake của mình.
