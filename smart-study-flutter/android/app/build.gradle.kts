@@ -5,6 +5,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Apply Google Services plugin only when google-services.json is present so
+// teammates and CI can still build without local Firebase credentials.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.smartstudy.smart_study_flutter"
     compileSdk = flutter.compileSdkVersion
