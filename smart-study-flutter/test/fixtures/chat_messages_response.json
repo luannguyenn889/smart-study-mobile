@@ -1,0 +1,28 @@
+[
+  {
+    "id": "msg-user-001",
+    "session_id": "sess-java-oop-001",
+    "role": "user",
+    "content": "Tính đa hình (Polymorphism) trong Java hoạt động như thế nào? Cho mình ví dụ ngắn gọn nhé.",
+    "citations": null,
+    "feedback": null,
+    "created_at": "2026-12-18T08:30:00Z"
+  },
+  {
+    "id": "msg-assist-001",
+    "session_id": "sess-java-oop-001",
+    "role": "assistant",
+    "content": "Tính đa hình (Polymorphism) cho phép một biến tham chiếu kiểu lớp cha trỏ tới đối tượng của lớp con. Gồm 2 dạng chính: Compile-time (Overloading) và Runtime (Overriding).",
+    "citations": [
+      {
+        "document_id": "doc-java-oop-001",
+        "document_name": "Giao_trinh_Java_OOP_PTIT.pdf",
+        "page": 42,
+        "chunk_id": "chunk-java-p42-01",
+        "excerpt": "Tính đa hình cho phép một biến tham chiếu kiểu lớp cha có thể trỏ tới đối tượng của lớp con, giúp mã nguồn linh hoạt và dễ mở rộng."
+      }
+    ],
+    "feedback": "helpful",
+    "created_at": "2026-12-18T08:30:04Z"
+  }
+]

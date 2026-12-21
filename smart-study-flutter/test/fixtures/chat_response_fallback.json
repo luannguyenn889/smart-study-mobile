@@ -1,0 +1,15 @@
+{
+  "session_id": "sess-java-oop-001",
+  "message_id": "msg-assist-fallback-002",
+  "answer": "Hiện không thể kết nối tới mô hình AI (hết quota hoặc mất kết nối). Dưới đây là các đoạn trích liên quan nhất tìm thấy trong giáo trình của bạn để tham khảo.",
+  "citations": [
+    {
+      "document_id": "doc-java-oop-001",
+      "document_name": "Giao_trinh_Java_OOP_PTIT.pdf",
+      "page": 42,
+      "chunk_id": "chunk-java-p42-01",
+      "excerpt": "Tính đa hình cho phép một biến tham chiếu kiểu lớp cha có thể trỏ tới đối tượng của lớp con, giúp mã nguồn linh hoạt và dễ mở rộng. Khi gọi phương thức bị ghi đè (override), JVM sẽ tự động xác định phiên bản phương thức của lớp con tại thời điểm chạy (Runtime) thông qua cơ chế Dynamic Method Dispatch."
+    }
+  ],
+  "fallback": true
+}

@@ -11,6 +11,8 @@ import 'features/profile/navigation/profile_routes.dart';
 import 'features/profile/presentation/profile_screen.dart';
 import 'features/quiz/navigation/quiz_routes.dart';
 import 'features/quiz/presentation/quiz_placeholder_screen.dart';
+import 'features/tutor/navigation/tutor_routes.dart';
+import 'features/tutor/presentation/ai_prep_demo_screen.dart';
 
 // Temporary post-login route until the full AppRouter is wired.
 const String _libraryDemoRoute = '/library';
@@ -53,6 +55,10 @@ final _tempRouterProvider = Provider<GoRouter>((ref) {
     routes: <RouteBase>[
       ...buildAuthRoutes(
         onAuthenticated: () {},
+      ),
+      GoRoute(
+        path: TutorRoutes.demo,
+        builder: (context, state) => const AiPrepDemoScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -109,28 +115,79 @@ class _SmartStudyAppState extends ConsumerState<SmartStudyApp> {
     });
   }
 
+  static ThemeData _buildTheme(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    final colorScheme = isDark
+        ? const ColorScheme.dark(
+            primary: Color(0xFF60A5FA),
+            onPrimary: Color(0xFF082040),
+            primaryContainer: Color(0xFF16325C),
+            onPrimaryContainer: Color(0xFFDBEAFE),
+            secondary: Color(0xFF60A5FA),
+            onSecondary: Color(0xFF082040),
+            secondaryContainer: Color(0xFF16325C),
+            onSecondaryContainer: Color(0xFFDBEAFE),
+            surface: Color(0xFF1E293B),
+            onSurface: Color(0xFFF8FAFC),
+            onSurfaceVariant: Color(0xFF94A3B8),
+            outlineVariant: Color(0xFF334155),
+          )
+        : const ColorScheme.light(
+            primary: Color(0xFF0B63CE),
+            onPrimary: Color(0xFFFFFFFF),
+            primaryContainer: Color(0xFFE8F1FD),
+            onPrimaryContainer: Color(0xFF082040),
+            secondary: Color(0xFF0B63CE),
+            onSecondary: Color(0xFFFFFFFF),
+            secondaryContainer: Color(0xFFE8F1FD),
+            onSecondaryContainer: Color(0xFF0B63CE),
+            surface: Color(0xFFFFFFFF),
+            onSurface: Color(0xFF0F172A),
+            onSurfaceVariant: Color(0xFF475569),
+            outlineVariant: Color(0xFFE2E8F0),
+          );
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: isDark
+          ? const Color(0xFF0F172A)
+          : const Color(0xFFF7F9FC),
+      chipTheme: ChipThemeData(
+        backgroundColor: colorScheme.surface,
+        selectedColor: colorScheme.primary,
+        side: WidgetStateBorderSide.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? BorderSide.none
+              : BorderSide(color: colorScheme.outlineVariant),
+        ),
+        labelStyle: TextStyle(
+          color: colorScheme.onSurface,
+          fontWeight: FontWeight.w500,
+        ),
+        secondaryLabelStyle: TextStyle(
+          color: colorScheme.onPrimary,
+          fontWeight: FontWeight.w600,
+        ),
+        iconTheme: IconThemeData(color: colorScheme.primary, size: 18),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(_tempRouterProvider);
 
-    // TODO: Replace temporary ColorScheme seeds with SmartStudyTheme.
+    // TODO: Replace temporary theme with SmartStudyTheme when TV2 merges.
     return MaterialApp.router(
       title: 'Smart Study',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0B63CE),
-          brightness: Brightness.light,
-        ),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF60A5FA),
-          brightness: Brightness.dark,
-        ),
-      ),
+      theme: _buildTheme(Brightness.light),
+      darkTheme: _buildTheme(Brightness.dark),
       routerConfig: router,
     );
   }
@@ -220,6 +277,15 @@ class _TempLibraryPlaceholder extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  height: 48,
+                  child: FilledButton.icon(
+                    onPressed: () => context.push(TutorRoutes.demo),
+                    icon: const Icon(Icons.auto_awesome_rounded),
+                    label: const Text('Mở Demo AI Gia sư (TV4 S1)'),
                   ),
                 ),
               ],

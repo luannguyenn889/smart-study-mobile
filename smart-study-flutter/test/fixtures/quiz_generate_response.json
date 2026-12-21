@@ -1,0 +1,64 @@
+{
+  "id": "quiz-java-001",
+  "course_id": "course-java-oop-001",
+  "title": "Quiz: Tính đa hình & OOP cơ bản",
+  "topic": "Polymorphism",
+  "created_at": "2026-12-20T10:00:00Z",
+  "questions": [
+    {
+      "id": "q-001",
+      "prompt": "Trong Java, đa hình lúc biên dịch (Compile-time polymorphism) được thể hiện qua cơ chế nào?",
+      "options": [
+        "Method Overloading",
+        "Method Overriding",
+        "Dynamic Method Dispatch",
+        "Garbage Collection"
+      ],
+      "topic": "Polymorphism"
+    },
+    {
+      "id": "q-002",
+      "prompt": "Khi gọi phương thức bị ghi đè thông qua biến tham chiếu lớp cha, JVM quyết định phương thức nào được chạy vào thời điểm nào?",
+      "options": [
+        "Thời điểm biên dịch",
+        "Thời điểm nạp lớp",
+        "Thời điểm chạy (Runtime)",
+        "Thời điểm đóng gói JAR"
+      ],
+      "topic": "Polymorphism"
+    },
+    {
+      "id": "q-003",
+      "prompt": "Từ khóa nào ngăn không cho lớp con ghi đè (override) phương thức của lớp cha?",
+      "options": [
+        "public",
+        "final",
+        "protected",
+        "abstract"
+      ],
+      "topic": "Inheritance"
+    },
+    {
+      "id": "q-004",
+      "prompt": "Mục đích chính của tính đóng gói (Encapsulation) trong Java là gì?",
+      "options": [
+        "Cho phép đa kế thừa giữa các lớp",
+        "Bảo vệ dữ liệu bằng cách ẩn thuộc tính và kiểm soát truy cập",
+        "Tăng tốc độ biên dịch bytecode",
+        "Loại bỏ hoàn toàn nhu cầu dùng constructor"
+      ],
+      "topic": "Encapsulation"
+    },
+    {
+      "id": "q-005",
+      "prompt": "Chú thích (annotation) nào giúp trình biên dịch kiểm tra một phương thức có thực sự ghi đè lớp cha hay không?",
+      "options": [
+        "@Deprecated",
+        "@SuppressWarnings",
+        "@Override",
+        "@Overload"
+      ],
+      "topic": "Polymorphism"
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "attempt_id": "attempt-java-001",
+  "quiz_id": "quiz-java-001",
+  "score": 80.0,
+  "correct_count": 4,
+  "total_questions": 5,
+  "review": [
+    {
+      "question_id": "q-001",
+      "prompt": "Trong Java, đa hình lúc biên dịch (Compile-time polymorphism) được thể hiện qua cơ chế nào?",
+      "options": [
+        "Method Overloading",
+        "Method Overriding",
+        "Dynamic Method Dispatch",
+        "Garbage Collection"
+      ],
+      "selected_index": 0,
+      "correct_index": 0,
+      "is_correct": true,
+      "explanation": "Method Overloading cho phép định nghĩa nhiều phương thức cùng tên nhưng khác tham số và được phân giải ngay lúc biên dịch.",
+      "source_document_id": "doc-java-slide-002",
+      "source_document_name": "Slide_Chuong_4_Da_hinh.pdf",
+      "source_page": 15
+    },
+    {
+      "question_id": "q-002",
+      "prompt": "Khi gọi phương thức bị ghi đè thông qua biến tham chiếu lớp cha, JVM quyết định phương thức nào được chạy vào thời điểm nào?",
+      "options": [
+        "Thời điểm biên dịch",
+        "Thời điểm nạp lớp",
+        "Thời điểm chạy (Runtime)",
+        "Thời điểm đóng gói JAR"
+      ],
+      "selected_index": 2,
+      "correct_index": 2,
+      "is_correct": true,
+      "explanation": "JVM sử dụng cơ chế Dynamic Method Dispatch để chọn phiên bản phương thức của lớp con tại thời điểm chạy.",
+      "source_document_id": "doc-java-oop-001",
+      "source_document_name": "Giao_trinh_Java_OOP_PTIT.pdf",
+      "source_page": 42
+    },
+    {
+      "question_id": "q-003",
+      "prompt": "Từ khóa nào ngăn không cho lớp con ghi đè (override) phương thức của lớp cha?",
+      "options": [
+        "public",
+        "final",
+        "protected",
+        "abstract"
+      ],
+      "selected_index": 3,
+      "correct_index": 1,
+      "is_correct": false,
+      "explanation": "Phương thức khai báo với từ khóa final không thể bị ghi đè bởi lớp con. Ngược lại, abstract bắt buộc lớp con cài đặt.",
+      "source_document_id": "doc-java-oop-001",
+      "source_document_name": "Giao_trinh_Java_OOP_PTIT.pdf",
+      "source_page": 42
+    },
+    {
+      "question_id": "q-004",
+      "prompt": "Mục đích chính của tính đóng gói (Encapsulation) trong Java là gì?",
+      "options": [
+        "Cho phép đa kế thừa giữa các lớp",
+        "Bảo vệ dữ liệu bằng cách ẩn thuộc tính và kiểm soát truy cập",
+        "Tăng tốc độ biên dịch bytecode",
+        "Loại bỏ hoàn toàn nhu cầu dùng constructor"
+      ],
+      "selected_index": 1,
+      "correct_index": 1,
+      "is_correct": true,
+      "explanation": "Đóng gói ẩn trạng thái nội bộ (private) và chỉ cung cấp truy cập hợp lệ qua getter/setter.",
+      "source_document_id": "doc-java-oop-001",
+      "source_document_name": "Giao_trinh_Java_OOP_PTIT.pdf",
+      "source_page": 28
+    },
+    {
+      "question_id": "q-005",
+      "prompt": "Chú thích (annotation) nào giúp trình biên dịch kiểm tra một phương thức có thực sự ghi đè lớp cha hay không?",
+      "options": [
+        "@Deprecated",
+        "@SuppressWarnings",
+        "@Override",
+        "@Overload"
+      ],
+      "selected_index": 2,
+      "correct_index": 2,
+      "is_correct": true,
+      "explanation": "@Override báo trình biên dịch xác nhận chữ ký phương thức khớp với lớp cha hoặc interface.",
+      "source_document_id": "doc-java-oop-001",
+      "source_document_name": "Giao_trinh_Java_OOP_PTIT.pdf",
+      "source_page": 43
+    }
+  ]
+}

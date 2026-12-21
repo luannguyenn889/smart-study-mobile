@@ -1,0 +1,22 @@
+{
+  "session_id": "sess-java-oop-001",
+  "message_id": "msg-assist-001",
+  "answer": "Tính đa hình (Polymorphism) cho phép một biến tham chiếu kiểu lớp cha trỏ tới đối tượng của lớp con và thực hiện cùng một hành động theo nhiều cách khác nhau. Trong Java có 2 dạng chính:\n\n• Compile-time (Overloading): Các phương thức cùng tên trong cùng một lớp nhưng khác danh sách tham số.\n• Runtime (Overriding): Lớp con ghi đè phương thức của lớp cha; JVM tự động gọi phiên bản phù hợp lúc chạy thông qua Dynamic Method Dispatch.",
+  "citations": [
+    {
+      "document_id": "doc-java-oop-001",
+      "document_name": "Giao_trinh_Java_OOP_PTIT.pdf",
+      "page": 42,
+      "chunk_id": "chunk-java-p42-01",
+      "excerpt": "Tính đa hình cho phép một biến tham chiếu kiểu lớp cha có thể trỏ tới đối tượng của lớp con, giúp mã nguồn linh hoạt và dễ mở rộng. Khi gọi phương thức bị ghi đè (override), JVM sẽ tự động xác định phiên bản phương thức của lớp con tại thời điểm chạy (Runtime) thông qua cơ chế Dynamic Method Dispatch."
+    },
+    {
+      "document_id": "doc-java-slide-002",
+      "document_name": "Slide_Chuong_4_Da_hinh.pdf",
+      "page": 15,
+      "chunk_id": "chunk-slide-p15-02",
+      "excerpt": "Nạp chồng phương thức (Overloading) xảy ra khi biên dịch (Compile-time) với cùng tên nhưng khác số lượng hoặc kiểu tham số. Lưu ý: phương thức khai báo static hoặc final không thể bị ghi đè (override) bởi lớp con."
+    }
+  ],
+  "fallback": false
+}

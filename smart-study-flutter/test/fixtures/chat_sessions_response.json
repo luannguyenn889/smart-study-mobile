@@ -1,0 +1,16 @@
+[
+  {
+    "id": "sess-java-oop-001",
+    "course_id": "course-java-oop-001",
+    "title": "Tính đa hình (Polymorphism) trong Java",
+    "created_at": "2026-12-18T08:30:00Z",
+    "updated_at": "2026-12-18T08:35:00Z"
+  },
+  {
+    "id": "sess-java-oop-002",
+    "course_id": "course-java-oop-001",
+    "title": "Phân biệt Abstract Class và Interface",
+    "created_at": "2026-12-19T14:10:00Z",
+    "updated_at": "2026-12-19T14:22:00Z"
+  }
+]
