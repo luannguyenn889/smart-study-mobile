@@ -1,0 +1,33 @@
+{
+  "total_courses": 2,
+  "total_documents_ready": 3,
+  "total_quizzes_taken": 4,
+  "average_quiz_score": 82.5,
+  "due_flashcards_count": 3,
+  "courses": [
+    {
+      "course_id": "course-java-oop-001",
+      "course_name": "Lập trình Java OOP",
+      "documents_ready": 2,
+      "quizzes_taken": 3,
+      "average_score": 85.0
+    },
+    {
+      "course_id": "course-db-002",
+      "course_name": "Cơ sở dữ liệu",
+      "documents_ready": 1,
+      "quizzes_taken": 1,
+      "average_score": 75.0
+    }
+  ],
+  "weak_topics": [
+    {
+      "topic": "Inheritance",
+      "wrong_count": 3
+    },
+    {
+      "topic": "Normalization 3NF",
+      "wrong_count": 2
+    }
+  ]
+}

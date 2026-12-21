@@ -1,0 +1,38 @@
+[
+  {
+    "id": "fc-java-001",
+    "course_id": "course-java-oop-001",
+    "front": "Encapsulation (Đóng gói) là gì?",
+    "back": "Là kỹ thuật ẩn giấu dữ liệu nội bộ (khai báo thuộc tính private) và chỉ cho phép truy cập/cập nhật có kiểm soát thông qua các phương thức getter/setter public.",
+    "source_document_id": "doc-java-oop-001",
+    "source_page": 28,
+    "ease_factor": 2.5,
+    "interval_days": 1,
+    "repetitions": 0,
+    "next_review_at": "2026-12-20T09:00:00Z"
+  },
+  {
+    "id": "fc-java-002",
+    "course_id": "course-java-oop-001",
+    "front": "Polymorphism (Đa hình) lúc chạy dựa vào cơ chế nào?",
+    "back": "Dựa vào Dynamic Method Dispatch: khi biến tham chiếu lớp cha gọi phương thức bị override, JVM chọn phiên bản của lớp con tại thời điểm Runtime.",
+    "source_document_id": "doc-java-oop-001",
+    "source_page": 42,
+    "ease_factor": 2.5,
+    "interval_days": 1,
+    "repetitions": 1,
+    "next_review_at": "2026-12-20T09:15:00Z"
+  },
+  {
+    "id": "fc-java-003",
+    "course_id": "course-java-oop-001",
+    "front": "Phương thức static hoặc final có thể bị ghi đè (override) không?",
+    "back": "Không. Phương thức static gắn với lớp (chỉ có method hiding), còn phương thức final bị khóa không cho lớp con ghi đè.",
+    "source_document_id": "doc-java-slide-002",
+    "source_page": 15,
+    "ease_factor": 2.35,
+    "interval_days": 1,
+    "repetitions": 0,
+    "next_review_at": "2026-12-20T09:30:00Z"
+  }
+]
