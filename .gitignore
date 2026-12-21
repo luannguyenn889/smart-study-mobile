@@ -33,6 +33,7 @@ smart-study-backend/storage/
 
 # --- Android / Gradle ---
 .gradle/
+.kotlin/
 **/build/
 *.apk
 *.aab

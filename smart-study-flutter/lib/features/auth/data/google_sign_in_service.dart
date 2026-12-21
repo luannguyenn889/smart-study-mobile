@@ -70,12 +70,14 @@ class GoogleSignInServiceImpl implements GoogleSignInService {
 
   final GoogleSignIn? _googleSignIn;
 
-  GoogleSignIn _resolveGoogleSignIn() {
+  GoogleSignIn _resolveGoogleSignIn({String? serverClientId}) {
     return _googleSignIn ??
         GoogleSignIn(
           scopes: const <String>['email', 'profile'],
           clientId: null,
-          serverClientId: ApiConfig.googleServerClientId,
+          serverClientId: serverClientId ??
+              ApiConfig.googleServerClientId ??
+              ApiConfig.googleClientId,
         );
   }
 
@@ -83,9 +85,14 @@ class GoogleSignInServiceImpl implements GoogleSignInService {
   Future<GoogleSignInResult> signIn() async {
     final ready = await initializeFirebaseSafely();
     if (!ready) {
+      final fallbackServerClientId =
+          ApiConfig.googleServerClientId ?? ApiConfig.googleClientId;
+      if (!kIsWeb && fallbackServerClientId != null) {
+        return _signInDirectGoogle(fallbackServerClientId);
+      }
       return const GoogleSignInFailure(
         'Chưa cấu hình Firebase. Vui lòng thêm google-services.json (Android) '
-        'hoặc cấu hình Firebase Web.',
+        'hoặc truyền --dart-define=GOOGLE_CLIENT_ID=... khi chạy app.',
       );
     }
 
@@ -140,6 +147,40 @@ class GoogleSignInServiceImpl implements GoogleSignInService {
       );
     } catch (e) {
       debugPrint('GoogleSignIn error: $e');
+      return const GoogleSignInFailure(
+        'Không thể mở đăng nhập Google. Vui lòng thử lại.',
+      );
+    }
+  }
+
+  Future<GoogleSignInResult> _signInDirectGoogle(String serverClientId) async {
+    try {
+      final account =
+          await _resolveGoogleSignIn(serverClientId: serverClientId).signIn();
+      if (account == null) {
+        return const GoogleSignInCancelled();
+      }
+      final googleAuth = await account.authentication;
+      final idToken = googleAuth.idToken;
+      if (idToken == null || idToken.trim().isEmpty) {
+        return const GoogleSignInFailure(
+          'Không lấy được Google ID Token. Kiểm tra lại GOOGLE_CLIENT_ID và SHA-1.',
+        );
+      }
+      return GoogleSignInSuccess(idToken);
+    } on PlatformException catch (e) {
+      debugPrint(
+        'Direct GoogleSignIn PlatformException: code=${e.code} message=${e.message} details=${e.details}',
+      );
+      final code = e.code.toLowerCase();
+      if (code.contains('canceled') || code.contains('cancelled')) {
+        return const GoogleSignInCancelled();
+      }
+      return const GoogleSignInFailure(
+        'Đăng nhập Google thất bại. Vui lòng kiểm tra SHA-1 / OAuth Client ID và thử lại.',
+      );
+    } catch (e) {
+      debugPrint('Direct GoogleSignIn error: $e');
       return const GoogleSignInFailure(
         'Không thể mở đăng nhập Google. Vui lòng thử lại.',
       );
