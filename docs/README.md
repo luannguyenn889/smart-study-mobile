@@ -1,6 +1,6 @@
 # Smart Study – AI Learning Assistant (Tài Liệu Kế Hoạch 3 Sprint)
 
-Tài liệu này mô tả lộ trình phát triển **Smart Study** trong **3 Sprint (6 tuần)** và phân công công việc chi tiết cho **nhóm 4 thành viên**, tập trung toàn lực vào **Frontend Flutter (Dart + Material 3 + MVVM)** trên nền Backend FastAPI đã có sẵn (`smart-study-backend/`).
+Tài liệu này mô tả lộ trình phát triển **Smart Study** trong **3 Sprint (6 tuần)** và phân công công việc chi tiết cho **nhóm 4 thành viên**, tập trung vào **Frontend Flutter (Dart + Material 3 + MVVM)** trên nền Backend FastAPI đã có sẵn (`smart-study-backend/`).
 
 ## 1. Danh Mục Tài Liệu
 - [Đặc Tả Yêu Cầu Phần Mềm – SRS (`SRS.md`)](./SRS.md)
@@ -14,27 +14,29 @@ Tài liệu này mô tả lộ trình phát triển **Smart Study** trong **3 Sp
 
 ---
 
-## 2. Cơ Cấu Nhóm 4 Thành Viên (100% Frontend Flutter + MVVM)
+## 2. Cơ Cấu Nhóm 4 Thành Viên (Flutter MVVM và tích hợp FastAPI)
 
 Thay vì chia cứng theo số lượng màn hình cố định, cả 4 thành viên sở hữu **trọn vẹn miền nghiệp vụ (Feature Domain)** trên Flutter (`smart-study-flutter/`) theo mô hình **MVVM**, đồng thời phụ trách luôn **các bản vá/bổ sung nhỏ của API Backend/RAG** tương ứng với domain của mình:
 
 | Thành viên | Trụ cột Core Flutter | Feature Domain & Cụm màn hình MVP | Bản vá Backend / RAG đi kèm (`smart-study-backend/`) |
 | :--- | :--- | :--- | :--- |
-| **TV1** | `pubspec.yaml` + State Management thống nhất của nhóm (ví dụ Riverpod / BLoC / Provider) + `lib/core/network` (HTTP Client, Auth/Refresh Token Interceptor) + `lib/core/storage` + `lib/core/common` | **Account & Quiz Domain**:<br>• `lib/features/auth` (Onboarding, Login, Register, màn phụ tài khoản)<br>• `lib/features/quiz` (Hub, Config, Play, Result/Review)<br>• `lib/features/profile` (Profile, Settings, Dark/Light Mode) | • **Quiz Integrity** (`app/services/quiz/quiz_service.py`): lọc `DocumentStatus.READY`, chặn lưu Quiz rỗng 0 câu khi LLM trả sai JSON (trả `503`) |
-| **TV2** | `lib/core/designsystem` (`SmartStudyTheme`, Tokens, Shared Widgets, Shimmer) + `lib/app/navigation` (Nested Feature Routing + Bottom `NavigationBar` 5 tab) | **Dashboard & Analytics Domain**:<br>• `lib/features/dashboard` (Trang chủ, Quick Actions)<br>• `lib/features/progress` (Thống kê, biểu đồ `CustomPaint` / chart widget 7 ngày, Chủ đề yếu) | • **Progress Analytics** (`app/services/progress/progress_service.py`, `app/schemas/progress.py`): bổ sung `streak_days` và mảng hoạt động 7 ngày (`T2–CN`) |
-| **TV3** | `lib/core/database` (Local Offline Cache như SQLite / Drift / Hive) + UI/UX Accessibility Audit toàn app ([design-rule.md](./design-rule.md)) | **Library & Reader Domain**:<br>• `lib/features/courses` & `lib/features/documents` (Thư viện, CRUD môn, Upload PDF qua `file_picker`, Polling)<br>• `lib/features/reader` (PDF Reader, Jump to Page, Quick Bar) | • **PDF Stream & Cleanup**: thêm `GET /api/v1/documents/{id}/file` (`app/api/documents.py`) cho PDF Reader; sửa `delete_course()` (`app/api/courses.py`) xóa sạch file PDF vật lý trên đĩa |
-| **TV4** | Bộ DTO/Model & Repository Interfaces cụm AI + Shared AI Widgets (`CourseDocumentPickerSheet`, `CitationChip`, `CitationBottomSheet`) + Widget/Integration Test (`test/`, `integration_test/`) & Demo LAN | **AI Interactive Domain**:<br>• `lib/features/tutor` (Sessions, RAG Chat, Citation Sheet, Feedback, Fallback)<br>• `lib/features/flashcards` (Hub, Tạo thẻ, Review lật 3D SM-2, Tổng kết) | • **RAG Core & LLM Reliability**: thêm ngưỡng lọc cosine `distance` (`app/services/rag/rag_service.py`), guard collection rỗng/nhỏ hơn `top_k` (`app/core/vector_store.py`), retry/backoff nhẹ `429`/timeout (`app/services/rag/llm_client.py`) |
+| **TV1** | `pubspec.yaml` + Riverpod + `lib/core/network` (HTTP Client, Auth/Refresh Token Interceptor) + `lib/core/storage` + `lib/core/common` | **Account & Quiz Domain**:<br>• `lib/features/auth` (Onboarding, Login, Register, màn phụ tài khoản)<br>• `lib/features/quiz` (Hub, Config, Play, Result/Review)<br>• `lib/features/profile` (Profile, Settings, Dark/Light Mode) | • **Quiz Integrity** (`app/services/quiz/quiz_service.py`): lọc `DocumentStatus.READY`, chặn lưu Quiz rỗng 0 câu khi LLM trả sai JSON (trả `503`) |
+| **TV2** | `lib/core/designsystem` (`SmartStudyTheme`, Tokens, Shared Widgets, Shimmer) + `lib/app/navigation` (Nested Feature Routing + Bottom `NavigationBar` 5 tab) | **Dashboard & Analytics Domain**:<br>• `lib/features/dashboard` (Trang chủ, Quick Actions)<br>• `lib/features/progress` (Thống kê, biểu đồ `CustomPaint` / chart widget 7 ngày, Chủ đề yếu) | • **Progress Analytics** (`app/services/progress/progress_service.py`, `app/schemas/progress.py`): bổ sung `streak_days` và mảng hoạt động 7 ngày gần nhất |
+| **TV3** | `lib/core/database` (Local Offline Cache dùng Drift trên SQLite) + UI/UX Accessibility Audit toàn app ([design-rule.md](./design-rule.md)) | **Library & Reader Domain**:<br>• `lib/features/courses` & `lib/features/documents` (Thư viện, CRUD môn, Upload PDF qua `file_picker`, Polling)<br>• `lib/features/reader` (PDF Reader, Jump to Page, Quick Bar) | • **PDF Stream & Cleanup**: thêm `GET /api/v1/documents/{id}/file` (`app/api/documents.py`) cho PDF Reader; kiểm tra `delete_document()` và sửa `delete_course()` (`app/api/courses.py`) xóa sạch file PDF vật lý trên đĩa |
+| **TV4** | DTO và repository Tutor, Flashcards + Shared AI Widgets (`CourseDocumentPickerSheet`, `CitationChip`, `CitationBottomSheet`) + Widget/Integration Test (`test/`, `integration_test/`) & Demo LAN | **AI Interactive Domain**:<br>• `lib/features/tutor` (Sessions, RAG Chat, Citation Sheet, Feedback, Fallback)<br>• `lib/features/flashcards` (Hub, Tạo thẻ, Review lật 3D SM-2, Tổng kết) | • **RAG Core & LLM Reliability**: thêm ngưỡng lọc cosine `distance` (`app/services/rag/rag_service.py`), guard collection rỗng/nhỏ hơn `top_k` (`app/core/vector_store.py`), retry/backoff nhẹ `429`/timeout (`app/services/rag/llm_client.py`) |
 
 > [!TIP]
 > **Nguyên tắc phối hợp không bị nghẽn (No-blocker workflow)**:
 > - **Ngày 1–2 Sprint 1**: **TV1** chốt cấu hình `pubspec.yaml` / State Management / `lib/core/network` / `lib/core/common` và **TV2** chốt `lib/core/designsystem` + khung **Nested Feature Routing** trong `lib/app/navigation/` (kèm màn hình placeholder), merge sớm vào `develop` để TV3 và TV4 code song song mà không đụng file chung.
-> - **TV4** trong Sprint 1 chuẩn hóa bộ DTO/Model khớp với `smart-study-backend/app/schemas/` và dựng Mock Repository + Widget mẫu, giúp toàn nhóm dựng UI mượt mà kể cả khi chưa bật server.
+> - **TV4** trong Sprint 1 chuẩn hóa DTO Tutor và Flashcards khớp với `smart-study-backend/app/schemas/` và dựng Mock Repository + Widget mẫu, giúp toàn nhóm dựng UI mượt mà kể cả khi chưa bật server.
 
 ---
 
+Xem [bảng 8 nhóm route, 5 tab và lịch tích hợp](./sprint-1.md#6-điều-hướng-và-mốc-bàn-giao) cùng [phân quyền tệp dùng chung](./coding_convention.md#flutter-và-dart).
+
 ## 3. Quy Tắc Mở Rộng Khi Phát Sinh Màn Hình Mới (Dynamic Screen Rule)
 
-Ứng dụng thực tế không cố định ở 9 màn hình (mỗi cụm như `Auth`, `Quiz`, `Tutor`, `Flashcards` đã gồm nhiều màn con và có thể phát sinh thêm *Chi tiết môn học*, *Tìm kiếm*, *Quên/Đổi mật khẩu*, *Lịch sử làm bài*, *Thông báo*...). Nhóm áp dụng 3 quy tắc sau:
+Ứng dụng thực tế không cố định ở 9 màn hình (mỗi cụm như `Auth`, `Quiz`, `Tutor`, `Flashcards` đã gồm nhiều màn con và có thể phát sinh thêm *Tìm kiếm*, *Quên/Đổi mật khẩu*, *Lịch sử làm bài*, *Thông báo*...). Nhóm áp dụng 3 quy tắc sau:
 
 1. **Tự động tiếp nhận theo Feature Domain**:
    - Màn hình mới phát sinh thuộc domain nào thì **chủ sở hữu domain đó** (bảng Mục 2) tự động phụ trách đủ 3 lớp MVVM (`Screen/Widget` + `ViewModel/Controller/Notifier` + `Repository`):
@@ -46,16 +48,16 @@ Thay vì chia cứng theo số lượng màn hình cố định, cả 4 thành v
    - TV2 chỉ quản lý cấp định tuyến gốc (`auth`, `dashboard`, `library`, `quiz`, `tutor`, `flashcards`, `progress`, `profile`) trong `lib/app/navigation/`.
    - Mỗi TV tự quản lý các route con và cấu hình route bên trong thư mục `lib/features/<tên>/navigation/`. Khi thêm màn hình phụ mới, TV chỉ sửa nội bộ file của mình — **không sửa router gốc dùng chung**, triệt tiêu xung đột Git.
 3. **Quỹ Buffer (~15–20% cuối mỗi Sprint)**:
-   - Mỗi Sprint giữ khoảng 15–20% buffer ở cuối tuần thứ 2. Nếu phát sinh **feature hoàn toàn mới ngoài 4 domain trên**, Tech Lead/nhóm điều phối vào quỹ buffer và giao cho thành viên có backlog nhẹ hơn trong Sprint đó.
+   - Mỗi Sprint giữ khoảng 15–20% buffer ở cuối tuần thứ 2. Ưu tiên tích hợp, sửa lỗi và review. Tính năng mới ngoài SRS được ghi vào backlog để nhóm ước lượng và thống nhất phạm vi.
 
 ---
 
 ## 4. Chuẩn Kiến Trúc Frontend Flutter: MVVM + Unidirectional Data Flow (UDF)
 
-Mọi tính năng trong `smart-study-flutter/` bắt buộc tuân thủ cấu trúc **MVVM 3 tầng** kết hợp **State Management thống nhất của nhóm** (ví dụ Riverpod / BLoC / Provider):
+Mọi tính năng trong `smart-study-flutter/` bắt buộc tuân thủ cấu trúc **MVVM 3 tầng** kết hợp **Riverpod**:
 
 1. **Model / Data Layer (`lib/core/network`, `lib/core/database`, `lib/core/storage`, `lib/features/<name>/data/`)**:
-   - `DTO/Model` (`fromJson` / `toJson`), API client / service, Local Offline Cache (SQLite / Drift / Hive), Secure Storage / Preferences.
+   - `DTO/Model` (`fromJson` / `toJson`), API client / service, Local Offline Cache (Drift trên SQLite), Secure Storage / Preferences.
    - `Repository` interface & implementation: nguồn dữ liệu duy nhất (Single Source of Truth), ánh xạ DTO ↔ Domain/UI model, chuẩn hóa lỗi mạng (`401`, `404`, `413`, `503`/timeout) thành kiểu kết quả rõ ràng (`Result` / sealed error).
 2. **ViewModel Layer (`lib/features/<name>/presentation/` — ViewModel / Controller / Notifier)**:
    - Giữ trạng thái màn hình bất biến (`*UiState` immutable, expose dạng stream/notifier theo chuẩn state management đã chọn).

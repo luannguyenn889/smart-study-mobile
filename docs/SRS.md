@@ -14,7 +14,7 @@
 ## 1. Giới Thiệu (Introduction)
 
 ### 1.1. Mục đích
-Tài liệu **SRS (Software Requirements Specification)** đặc tả đầy đủ các yêu cầu chức năng, yêu cầu phi chức năng, giao diện, dữ liệu và lộ trình bàn giao theo **3 Sprint (6 tuần)** cho hệ thống **Smart Study – AI Learning Assistant**. Trên nền Backend FastAPI (`smart-study-backend/`) đã sẵn sàng, cả 4 thành viên (`TV1`, `TV2`, `TV3`, `TV4`) tập trung triển khai Frontend **Flutter (Dart + Material 3 + MVVM)** theo chuẩn thống nhất tại [Kế hoạch 3 Sprint](./README.md).
+Tài liệu **SRS (Software Requirements Specification)** đặc tả đầy đủ các yêu cầu chức năng, yêu cầu phi chức năng, giao diện, dữ liệu và lộ trình bàn giao theo **3 Sprint (6 tuần)** cho hệ thống **Smart Study – AI Learning Assistant**. Trên nền Backend FastAPI (`smart-study-backend/`) hiện có và các phần bổ sung theo sprint, cả 4 thành viên (`TV1`, `TV2`, `TV3`, `TV4`) tập trung triển khai Frontend **Flutter (Dart + Material 3 + MVVM)** theo chuẩn thống nhất tại [Kế hoạch 3 Sprint](./README.md).
 
 ### 1.2. Phạm vi sản phẩm (Scope)
 Smart Study là ứng dụng học tập cá nhân đa nền tảng (Android / iOS, ưu tiên kiểm thử trên Android & iOS) xây dựng bằng Flutter giúp sinh viên:
@@ -89,11 +89,13 @@ flowchart LR
 | **FR-S1.3** | Auth | Tự động làm mới `access_token` khi hết hạn thông qua `refresh_token`. Nếu `refresh_token` không hợp lệ, điều hướng về màn hình Đăng nhập. | `POST /api/v1/auth/refresh` · Refresh Token Interceptor | TV1 |
 | **FR-S1.4** | Courses | Người dùng xem danh sách môn học, tạo mới (`name`, `description`, `color_hex`), xem chi tiết, cập nhật và xóa môn học. Xóa môn học xóa tầng toàn bộ tài liệu, vector ChromaDB và file PDF vật lý trên đĩa (`delete_course()`). | `GET/POST /api/v1/courses`, `GET/PATCH/DELETE /api/v1/courses/{id}` · `features/courses` | TV3 |
 | **FR-S1.5** | Documents | Người dùng chọn file PDF qua `file_picker` (hệ thống chọn file Android/iOS) và upload vào một môn học. Backend kiểm tra quyền sở hữu môn, đuôi `.pdf`, header `%PDF-`, dung lượng `≤ 20 MB`, lưu file và trả `202 Accepted` ngay lập tức. | `POST /api/v1/documents/upload` · `features/documents` | TV3 |
-| **FR-S1.6** | Ingestion | Background worker thực hiện tuần tự: `UPLOADED` → `PROCESSING` → PyMuPDF trích xuất text theo trang → chunking (~700 ký tự, overlap 120, giữ `page_number`, `chunk_index`) → MiniLM embedding (384 chiều) → lưu PostgreSQL (`document_chunks`) + ChromaDB → `READY` (hoặc `FAILED` kèm `error_message`). Flutter polling tự động cập nhật badge. | `workers/ingest_worker.py` · `GET /api/v1/documents/{id}/status` | Backend sẵn + TV3 (polling UI) |
+| **FR-S1.6** | Ingestion | Background worker thực hiện tuần tự: `UPLOADED` → `PROCESSING` → PyMuPDF trích xuất text theo trang → chunking (~700 ký tự, overlap 120, giữ `page_number`, `chunk_index`) → MiniLM embedding (384 chiều) → lưu PostgreSQL (`document_chunks`) + ChromaDB → `READY` (hoặc `FAILED` kèm `error_message`). Flutter cập nhật badge khi theo dõi tài liệu. Dừng polling ở trạng thái cuối, khi rời màn, xóa hoặc kết thúc phiên. | `workers/ingest_worker.py` · `GET /api/v1/documents/{id}/status` | Backend sẵn + TV3 (polling UI) |
 | **FR-S1.7** | Documents | Người dùng xem danh sách tài liệu theo môn kèm badge trạng thái (`UPLOADED` / `PROCESSING` / `READY` / `FAILED`) và xóa tài liệu (có hộp thoại xác nhận `AlertDialog`). | `GET /api/v1/documents`, `DELETE /api/v1/documents/{id}` · `features/documents` | TV3 |
-| **FR-S1.8** | UI Core & AI Prep | Thiết lập `SmartStudyTheme` (Material 3 tokens), `NavigationBar` 5 tab (`Home`, `Thư viện`, `Luyện tập`, `Tiến độ`, `Cá nhân`), màn hình Onboarding / Welcome, cùng bộ DTO/Model & Shared AI Widgets (`CourseDocumentPickerSheet`, `CitationBottomSheet`). | `core/designsystem`, `app/navigation`, `features/auth` | TV1, TV2, TV4 |
+| **FR-S1.8** | UI Core & AI Prep | Thiết lập `SmartStudyTheme` (Material 3 tokens), `NavigationBar` 5 tab (`Home`, `Thư viện`, `Luyện tập`, `Tiến độ`, `Cá nhân`), màn hình Onboarding / Welcome, cùng bộ DTO/Model & Shared AI Widgets (`CourseDocumentPickerSheet`, `CitationBottomSheet`). S1 kiểm tra callback bằng dữ liệu mẫu, S2 mở Reader theo FR-S2.2 và FR-S2.5. | `core/designsystem`, `app/navigation`, `features/auth` | TV1, TV2, TV4 |
 
 ---
+
+**Nghiệm thu phiên và dữ liệu cục bộ (FR-S1.2–3, FR-S1.7)**. Từ S1, TV1 cho phép đăng xuất tại tab Cá nhân và xóa token khi kết thúc phiên. TV3 cách ly cache theo tài khoản và dọn dữ liệu phiên cũ. TV2 đưa người dùng về Login và chặn truy cập màn riêng tư qua Back. S3 tích hợp lại chức năng này vào hồ sơ đầy đủ.
 
 ### 3.2. Sprint 2 (Tuần 3–4): RAG Tutor (Citation), PDF Reader, Quiz Engine & Home
 *Mục tiêu: Hoàn thiện các luồng AI cốt lõi trên Flutter (MVVM) — Hỏi đáp theo giáo trình có trích dẫn nguồn, PDF Reader, Hệ thống Quiz và khung Home Dashboard.*
@@ -107,7 +109,7 @@ flowchart LR
 | **FR-S2.5** | PDF Reader | Bổ sung `GET /api/v1/documents/{id}/file` trả `FileResponse` (kiểm tra `current_user.id`). Flutter dùng package PDF viewer (ví dụ `pdfrx` / `pdfx` / `syncfusion_flutter_pdfviewer`) mở xem tài liệu theo trang, điều hướng tới đúng số trang từ citation và hiển thị thanh thao tác nhanh (`Hỏi AI`, `Tóm tắt`, `Tạo Quiz`). | `GET /api/v1/documents/{id}/file` · `features/reader` | TV3 |
 | **FR-S2.6** | Quiz Gen | Người dùng chọn môn/tài liệu đã `READY`, chủ đề (tùy chọn) và số câu (`1–20`). Backend lọc bắt buộc `DocumentStatus.READY`, kiểm tra số câu hợp lệ `> 0` (không lưu Quiz rỗng nếu LLM sai JSON, trả `503`) và gắn nguồn trang từ chunk gốc. | `POST /api/v1/quizzes/generate` · `features/quiz` | TV1 |
 | **FR-S2.7** | Quiz Play | Người dùng làm bài trắc nghiệm trên Flutter (1 câu/màn hình, thanh tiến trình, đếm giờ, chọn đáp án), nộp bài để chấm điểm (`score` 0–100%) và xem màn hình Review chi tiết đúng/sai, giải thích và nguồn trang. | `GET /api/v1/quizzes`, `GET /api/v1/quizzes/{id}`, `POST /api/v1/quizzes/{id}/submit` · `features/quiz` | TV1 |
-| **FR-S2.8** | Dashboard | Dựng màn hình Trang chủ (Home Dashboard) hiển thị lời chào, thẻ tiến độ tuần, banner gọi nhanh AI Gia sư, danh sách Tiếp tục học (tối đa 3 môn từ `/courses`) và mục Ôn tập hôm nay. | `GET /api/v1/courses` · `features/dashboard` | TV2 |
+| **FR-S2.8** | Dashboard | Dựng màn hình Trang chủ (Home Dashboard) hiển thị lời chào, thẻ tiến độ 7 ngày gần nhất, banner gọi nhanh AI Gia sư, danh sách Tiếp tục học (tối đa 3 môn từ `/courses`) và mục Ôn tập hôm nay. S2 nối môn học, Tutor và Quiz. S3 nối thống kê thật và Flashcards. | `GET /api/v1/courses` · `features/dashboard` | TV2 |
 
 ---
 
@@ -119,7 +121,7 @@ flowchart LR
 | **FR-S3.1** | Flashcards Gen | Người dùng tạo bộ flashcard (`1–20` thẻ) từ môn học hoặc tài liệu đã `READY`. Mỗi thẻ gồm `front`, `back` và nguồn `source_document_id`, `source_page`. | `POST /api/v1/flashcards/generate` · `features/flashcards` | TV4 |
 | **FR-S3.2** | Spaced Repetition | Hệ thống trả về các thẻ đến hạn ôn (`next_review_at <= now()`). Flutter hiển thị thẻ lật 3D (`300ms`) và chỉ mở khóa 4 nút `again` / `hard` / `good` / `easy` sau khi người dùng lật xem mặt sau. | `GET /api/v1/flashcards/review`, `POST /api/v1/flashcards/{id}/review` · `features/flashcards` | TV4 |
 | **FR-S3.3** | Progress | Tổng hợp số môn học, số tài liệu `READY`, tổng số bài quiz đã làm, điểm trung bình, số thẻ flashcard đến hạn, `streak_days`, chuỗi hoạt động 7 ngày gần nhất để vẽ biểu đồ cột (`CustomPaint` / chart widget), tiến độ từng môn và Top 5 **chủ đề yếu** có nút nhảy sang ôn tập (`ProgressService`). | `GET /api/v1/progress/summary` · `features/progress`, `features/dashboard` | TV2 |
-| **FR-S3.4** | Profile & Cache | Màn hình Cá nhân hiển thị thông tin user, thống kê tổng quan, chuyển đổi Light/Dark Mode (lưu cục bộ) và Đăng xuất (xóa token + Local Offline Cache). Hoàn thiện offline cache cho danh sách môn học, tài liệu, phiên chat. | `core/database` (SQLite/Drift/Hive), `core/storage` · `features/profile` | TV1, TV3 |
+| **FR-S3.4** | Profile & Cache | Màn hình Cá nhân hiển thị thông tin user, thống kê tổng quan, chuyển đổi Light/Dark Mode (lưu cục bộ) và Đăng xuất (xóa token + Local Offline Cache). Hoàn thiện offline cache cho danh sách môn học, tài liệu, phiên chat. | `core/database` (Drift trên SQLite), `core/storage` · `features/profile` | TV1, TV3 |
 | **FR-S3.5** | Audit & QA | Rà soát toàn bộ Pre-Delivery Checklist (`design-rule.md`), hoàn thiện Unit/Widget Test (`test/`) và Integration Test (`integration_test/`); kiểm thử E2E trên điện thoại Android/iOS thật qua IP LAN. | `smart-study-flutter/test/`, `smart-study-flutter/integration_test/` | TV1, TV2, TV3, TV4 |
 
 ---
@@ -127,10 +129,10 @@ flowchart LR
 ## 4. Yêu Cầu Giao Diện & Trải Nghiệm Người Dùng (Interface Requirements)
 
 ### 4.1. Giao diện người dùng di động (UI)
-- Tuân thủ toàn bộ 9 màn hình tại [ui-design.md](./ui-design.md) và quy chuẩn tại [design-rule.md](./design-rule.md).
+- Tuân thủ toàn bộ 9 cụm màn hình tại [ui-design.md](./ui-design.md) và quy chuẩn tại [design-rule.md](./design-rule.md).
 - Hỗ trợ Light Mode & Dark Mode qua token tập trung (`SmartStudyTheme`), độ tương phản văn bản tối thiểu `4.5:1`.
 - Kích thước vùng chạm tối thiểu `48×48` logical pixels (`dp`), khoảng cách giữa các nút liền kề `≥ 8`.
-- Hỗ trợ đầy đủ 4 trạng thái UI (`Loading`, `Empty`, `Error/Fallback`, `Success`) và vùng an toàn (`SafeArea`, `resizeToAvoidBottomInset`, `MediaQuery.viewInsetsOf(context)`).
+- Hỗ trợ đầy đủ 4 trạng thái UI (`Loading`, `Empty`, `Error`, `Success`) và vùng an toàn (`SafeArea`, `resizeToAvoidBottomInset`, `MediaQuery.viewInsetsOf(context)`).
 
 ### 4.2. Giao diện lập trình ứng dụng (API v1)
 - Chuẩn RESTful JSON qua prefix `/api/v1`, tài liệu hóa tự động tại `/docs` (OpenAPI/Swagger).
@@ -167,11 +169,11 @@ flowchart LR
 
 | Sprint | Tiêu chí nghiệm thu (Acceptance Criteria) |
 | :--- | :--- |
-| **Sprint 1** | 1. Đăng ký, đăng nhập, refresh token thành công trên Flutter & Swagger.<br>2. Tạo/sửa/xóa môn học hoạt động và cách ly theo `user_id`.<br>3. Upload PDF hợp lệ → trạng thái chuyển `UPLOADED → PROCESSING → READY`; upload file `.txt` hoặc `> 20 MB` bị từ chối.<br>4. Xóa tài liệu xóa sạch file đĩa, `document_chunks` trong PostgreSQL và vectors trong ChromaDB. |
+| **Sprint 1** | 1. Đăng ký, đăng nhập, refresh token thành công trên Flutter & Swagger.<br>2. Tạo, xem chi tiết, sửa và xóa môn học hoạt động và cách ly theo `user_id`.<br>3. Upload PDF hợp lệ → trạng thái chuyển `UPLOADED → PROCESSING → READY`; upload file `.txt` hoặc `> 20 MB` bị từ chối.<br>4. Xóa tài liệu hoặc môn phải dọn hết file liên quan, `document_chunks` trong PostgreSQL và vectors trong ChromaDB.<br>5. Đổi tài khoản trên cùng thiết bị không làm lộ dữ liệu phiên trước. |
 | **Sprint 2** | 1. Hỏi đáp nội dung có trong PDF (VD: `Giao_trinh_Java_OOP_PTIT.pdf`) trả câu trả lời đúng ngữ cảnh kèm `citations` khớp tên file và số trang thực tế.<br>2. Hỏi chéo môn hoặc ngoài tài liệu không bịa citation.<br>3. Ngắt kết nối LLM vẫn trả về fallback an toàn và đoạn trích tham khảo.<br>4. Sinh quiz 4 đáp án, làm bài, chấm điểm và xem lại giải thích + nguồn trang end-to-end. |
 | **Sprint 3** | 1. Sinh flashcard và ôn tập cập nhật `next_review_at` chính xác theo 4 mức `again/hard/good/easy`.<br>2. Progress Dashboard hiển thị đúng điểm TB, tiến độ môn và chủ đề yếu từ các câu trả lời sai.<br>3. Bộ test `pytest` backend, `flutter analyze` và `flutter test` pass 100%.<br>4. Chạy demo thông suốt trên điện thoại thật (Android / iOS) kết nối backend qua IP LAN. |
 
 ### 7.1. Quy ước thống nhất khi nghiệm thu
-- Hoạt động bảy ngày là bảy ngày lịch gần nhất tính cả hôm nay, theo múi giờ thiết bị; nhãn biểu đồ thể hiện thứ tương ứng. Nhóm thống nhất cách truyền múi giờ giữa API và ứng dụng trước khi triển khai.
+- Hoạt động bảy ngày là bảy ngày lịch gần nhất tính cả hôm nay, theo múi giờ thiết bị; nhãn biểu đồ thể hiện thứ tương ứng. TV2 gửi múi giờ thiết bị dạng tên IANA qua tham số `timezone` của `GET /progress/summary`. Backend mặc định UTC nếu client cũ bỏ qua tham số.
 - Thời gian học chỉ hiển thị khi có nguồn thời lượng đáng tin cậy và thống nhất đơn vị; không suy ra thời lượng từ số lượt hoạt động.
 - Các chỉ tiêu NFR được kiểm tra và ghi lại điều kiện đo, kết quả và ngoại lệ trong quá trình nghiệm thu; các bước cụ thể nằm trong tài liệu từng sprint.

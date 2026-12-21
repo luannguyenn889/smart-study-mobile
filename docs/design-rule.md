@@ -8,7 +8,7 @@ Tài liệu quy chuẩn thiết kế cho ứng dụng **Smart Study** (Flutter +
 
 ## 1. Triết Lý Thiết Kế (Visual Direction)
 - **Phong cách**: **Clean Academic Material 3** (nền sáng dịu, thẻ trắng nổi nhẹ bằng khoảng trắng và viền mảnh thay vì đổ bóng nặng).
-- **Nguyên tắc 1 ý chính / 1 thẻ (One Key Message per Card)**: Mỗi card chỉ phục vụ 1 mục tiêu rõ ràng (tiến độ tuần, 1 môn học, 1 tài liệu, 1 câu hỏi quiz, 1 thẻ flashcard) để tránh quá tải nhận thức khi học.
+- **Nguyên tắc 1 ý chính / 1 thẻ (One Key Message per Card)**: Mỗi card chỉ phục vụ 1 mục tiêu rõ ràng (tiến độ 7 ngày gần nhất, 1 môn học, 1 tài liệu, 1 câu hỏi quiz, 1 thẻ flashcard) để tránh quá tải nhận thức khi học.
 - **Tập trung vào nội dung (Content-First)**: Ưu tiên độ dễ đọc cho văn bản tiếng Việt, trích dẫn nguồn trang và đoạn code trong PDF Reader.
 
 ---
@@ -101,13 +101,13 @@ Tài liệu quy chuẩn thiết kế cho ứng dụng **Smart Study** (Flutter +
 | Màn hình | Quy tắc UX bắt buộc |
 | :--- | :--- |
 | **01. Onboarding & Auth** | Tối đa 2–3 bước giới thiệu kèm nút **Bỏ qua**; form Đăng nhập/Đăng ký hỗ trợ Autofill (`AutofillGroup`) / Paste mật khẩu và báo lỗi ngay dưới từng ô (`inline validation`). |
-| **02. Home / Dashboard** | Hiển thị tối đa 3 khối ưu tiên: *Tiến độ tuần* → *Banner AI Gia sư* → *Tiếp tục học & Ôn tập hôm nay*. Không nhồi quá 3 môn ở mục Tiếp tục học (dùng nút `Xem tất cả`). |
+| **02. Home / Dashboard** | Hiển thị tối đa 3 khối ưu tiên: *Tiến độ 7 ngày gần nhất* → *Banner AI Gia sư* → *Tiếp tục học & Ôn tập hôm nay*. Không nhồi quá 3 môn ở mục Tiếp tục học (dùng nút `Xem tất cả`). |
 | **03. Thư viện & Upload PDF** | Hiển thị rõ badge `UPLOADED / PROCESSING / READY / FAILED`. Chỉ cho phép chọn tài liệu đã `READY` khi hỏi AI/tạo Quiz. Xóa tài liệu bắt buộc có hộp thoại xác nhận (`AlertDialog`). |
 | **04. AI Gia sư (RAG Tutor)** | Bong bóng AI luôn tách riêng khối **Citation** (tên file + số trang từ metadata backend), cho phép bấm mở `showModalBottomSheet` xem `excerpt`, có nút 👍/👎 phản hồi và dòng lưu ý ngắn về độ chính xác AI. |
 | **05. PDF Reader** | Giữ vùng đọc thoáng (`padding: 16`), highlight đoạn trích bằng màu dịu (vàng nhạt/xanh nhạt), thanh thao tác nhanh gọn ở đáy không che nội dung văn bản. |
 | **06. Luyện tập (Quiz)** | **1 câu hỏi / 1 màn hình**, radio card bấm được toàn bộ chiều ngang (`double.infinity`), tô nổi rõ đáp án đang chọn; màn hình kết quả hiển thị giải thích + badge nguồn trang cho từng câu. |
 | **07. Flashcards** | Thẻ lật ở giữa màn hình có chỉ dẫn chạm rõ ràng; chỉ mở khóa/làm nổi bật 4 nút `Chưa nhớ / Khó / Gần nhớ / Rất dễ` sau khi người dùng đã lật xem mặt sau (tránh bấm nhầm). |
-| **08. Tiến độ & 09. Cá nhân** | Biểu đồ cột tuần tối đa 7 cột (`T2–CN`) đọc hiểu trong 2 giây; mục **Kiến thức cần cải thiện** phải có nút **Ôn tập** bấm nhảy thẳng sang Quiz/Tutor của chủ đề yếu đó. |
+| **08. Tiến độ & 09. Cá nhân** | Biểu đồ 7 ngày gần nhất tính cả hôm nay, nhãn thứ theo ngày thực tế đọc hiểu trong 2 giây; mục **Kiến thức cần cải thiện** phải có nút **Ôn tập** bấm nhảy thẳng sang Quiz/Tutor của chủ đề yếu đó. |
 
 ---
 

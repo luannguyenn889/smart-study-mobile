@@ -13,7 +13,7 @@ Hoàn thiện toàn bộ **luồng học tập AI cốt lõi** trên Frontend **
 
 ### TV1 – Account & Quiz Domain (`lib/features/quiz`) + Vá Lỗi Quiz Backend
 - [ ] **Vá lỗi Quiz Service (`smart-study-backend/app/services/quiz/quiz_service.py`)**:
-  - Khi `topic` là `None`, lọc bắt buộc `Document.status == DocumentStatus.READY` (và lấy chunk phân bố đều thay vì chỉ lấy các chunk đầu).
+  - Với cả hai trường hợp có và không có `topic`, lọc bắt buộc `Document.status == DocumentStatus.READY` (và lấy chunk phân bố đều thay vì chỉ lấy các chunk đầu).
   - Kiểm tra số câu hỏi hợp lệ sau khi parse JSON LLM (`len(options) == 4`): nếu bằng `0`, **không commit `Quiz` rỗng** vào DB mà raise `503 Service Unavailable` để ứng dụng Flutter hiện nút thử lại.
 - [ ] **Data Layer (`lib/features/quiz/data/`)**:
   - Implement `QuizApi` & `QuizRepositoryImpl` (`POST /quizzes/generate`, `GET /quizzes`, `GET /quizzes/{id}`, `POST /quizzes/{id}/submit`), xử lý lỗi `503`/timeout.
@@ -26,14 +26,14 @@ Hoàn thiện toàn bộ **luồng học tập AI cốt lõi** trên Frontend **
 
 ### TV2 – Dashboard & Analytics Domain (`lib/features/dashboard`)
 - [ ] **Data & ViewModel Layer**:
-  - `DashboardRepository` (Sprint 2 nối `GET /courses` thật + dữ liệu thống kê tạm/mặc định chờ `GET /progress/summary` ở Sprint 3).
+  - `DashboardRepository` (Sprint 2 nối `GET /courses` thật + hiển thị trạng thái chờ dữ liệu thống kê chờ `GET /progress/summary` ở Sprint 3).
   - `DashboardViewModel` (state bất biến, sự kiện điều hướng 1 chạm).
 - [ ] **Flutter View & Nested Nav (`dashboard_routes.dart`)**:
   - `DashboardScreen` tuân thủ bố cục tối đa 3 khối ưu tiên của [design-rule.md](./design-rule.md):
-    1. Lời chào & Card tiến độ tuần.
+    1. Lời chào & Card tiến độ 7 ngày gần nhất.
     2. Banner gọi nhanh **AI Gia sư**.
-    3. **Tiếp tục học** (tối đa 3 môn gần nhất + nút *Xem tất cả*) & **Ôn tập hôm nay** (Quiz nhanh / Flashcards).
-  - Đảm bảo đủ 4 trạng thái (`LoadingSkeleton`, `Empty`, `ErrorRetry`, `Success`) và padding đáy `88` tránh bị Bottom Bar che.
+    3. **Tiếp tục học** (tối đa 3 môn gần nhất + nút *Xem tất cả*) & **Ôn tập hôm nay** (Quiz nhanh ở S2, mở Flashcards từ S3).
+  - Đảm bảo đủ 4 trạng thái (`Loading`, `Empty`, `Error`, `Success`) và padding đáy `88` tránh bị Bottom Bar che.
 
 ### TV3 – Library & Reader Domain (`lib/features/reader`) + Endpoint PDF File
 - [ ] **Bổ sung Endpoint tải file PDF (`smart-study-backend/app/api/documents.py`)**:
@@ -46,8 +46,8 @@ Hoàn thiện toàn bộ **luồng học tập AI cốt lõi** trên Frontend **
 
 ### TV4 – AI Interactive Domain (`lib/features/tutor`) + Vá Lõi RAG Core & LLM Client
 - [ ] **Vá lõi RAG & LLM Client (`smart-study-backend/`)**:
-  - **[rag_service.py](file:///D:/smart-study-mobile/smart-study-backend/app/services/rag/rag_service.py) & [vector_store.py](file:///D:/smart-study-mobile/smart-study-backend/app/core/vector_store.py)**: thêm ngưỡng lọc cosine `distance` (`similarity threshold`) để câu hỏi ngoài tài liệu không trả về chunk/citation sai lệch; bảo vệ trường hợp `collection.count() == 0` hoặc số phần tử ít hơn `top_k`.
-  - **[llm_client.py](file:///D:/smart-study-mobile/smart-study-backend/app/services/rag/llm_client.py)**: bổ sung retry với backoff nhẹ khi gặp `429` hoặc timeout tạm thời trước khi chuyển sang `LLMError` fallback.
+  - **[rag_service.py](../smart-study-backend/app/services/rag/rag_service.py) & [vector_store.py](../smart-study-backend/app/core/vector_store.py)**: thêm ngưỡng lọc cosine `distance` (`similarity threshold`) để câu hỏi ngoài tài liệu không trả về chunk/citation sai lệch; bảo vệ trường hợp `collection.count() == 0` hoặc số phần tử ít hơn `top_k`.
+  - **[llm_client.py](../smart-study-backend/app/services/rag/llm_client.py)**: bổ sung retry với backoff nhẹ khi gặp `429` hoặc timeout tạm thời trước khi chuyển sang `LLMError` fallback.
 - [ ] **Data & ViewModel Layer (`lib/features/tutor/data/`)**:
   - Implement `ChatApi` & `ChatRepositoryImpl` (`POST /chat`, `GET /chat/sessions`, `GET /chat/sessions/{id}/messages`, `POST /chat/messages/{id}/feedback`), kết hợp Local Offline Cache cho `chat_sessions`.
   - `TutorSessionsViewModel` & `TutorChatViewModel`: quản lý ngữ cảnh môn/tài liệu (`CourseDocumentPickerSheet`), gửi câu hỏi, trạng thái đang suy nghĩ, feedback 👍/👎, xử lý `fallback = true` / lỗi mạng.
@@ -55,6 +55,12 @@ Hoàn thiện toàn bộ **luồng học tập AI cốt lõi** trên Frontend **
   - `TutorSessionsScreen` (danh sách phiên chat + nút tạo phiên mới) & `TutorChatScreen` (bong bóng User & AI với `ListView.builder` + `ValueKey(msg.id)`, gợi ý câu hỏi nhanh, `resizeToAvoidBottomInset` / `viewInsets`, khối **Citation Chips** mở `CitationBottomSheet` + nút **"Mở trang PDF"** nhảy tới `PdfReaderScreen`, dòng lưu ý AI và thẻ **Fallback** kèm nút Thử lại).
 
 ---
+
+### Bàn giao giữa các chức năng
+
+- [ ] Ngày 1–2, TV3 công bố route Reader trong Library. TV4 nối callback từ Citation và TV1 dùng cùng route từ Quiz. Truyền `documentId`, `initialPage` (trang đầu là 1) và `excerpt` nếu có. TV3 kiểm tra người sở hữu, file thiếu và chỉ số trang trước khi mở.
+- [ ] TV3 cung cấp DAO phiên chat và dọn cả PDF tạm khi đổi tài khoản. TV4 nối DAO với Tutor và kiểm tra cache phiên A không xuất hiện ở phiên B.
+- [ ] TV2 dùng lại danh sách môn của TV3, mở Home sau đăng nhập. TV1 và TV4 bàn giao điểm vào Quiz và Tutor cho Home và Reader. Nút Tóm tắt mở Tutor với yêu cầu tóm tắt tài liệu đang đọc.
 
 ## 3. API Backend Sử Dụng Trong Sprint 2
 | Method | Endpoint | Sử dụng bởi |
@@ -83,3 +89,5 @@ Hoàn thiện toàn bộ **luồng học tập AI cốt lõi** trên Frontend **
 - [ ] Kiểm thử số câu quiz 1 và 20, đầu vào ngoài phạm vi, tài liệu chưa READY và lỗi LLM; kiểm tra điểm, giải thích và nguồn.
 - [ ] Kiểm tra cảnh báo AI chỉ mang tính tham khảo, bốn trạng thái UI, mất mạng và hết phiên; viết test cho thay đổi backend và ViewModel trong sprint.
 - [ ] Xác minh endpoint PDF và hợp đồng API trước khi tích hợp; theo dõi và phân công phần backend còn thiếu.
+- [ ] TV2 nghiệm thu Home với 0, 1 và trên 3 môn. Hiển thị tối đa 3 môn, mở đúng Tutor và Quiz. TV3 thử Reader từ Thư viện, Tutor và Quiz, kể cả trang đầu và cuối.
+- [ ] TV4 đo truy vấn vector top 5 dưới 200 ms và thời gian chat mục tiêu tối đa 5 giây, ghi điều kiện đo và kiểm tra lại ở S3.
