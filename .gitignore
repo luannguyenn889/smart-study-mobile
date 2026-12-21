@@ -1,5 +1,5 @@
 # ============================================================================
-# Smart Study Monorepo .gitignore (Android + FastAPI Backend + IDE/OS)
+# Smart Study Monorepo .gitignore (Flutter + FastAPI Backend + IDE/OS)
 # ============================================================================
 
 # --- Secrets & Environment (NEVER commit) ---
@@ -10,6 +10,7 @@ local.properties
 *.jks
 *.keystore
 google-services.json
+GoogleService-Info.plist
 
 # --- Python / FastAPI Backend ---
 venv/
@@ -41,6 +42,27 @@ smart-study-backend/storage/
 captures/
 .cxx/
 .externalNativeBuild/
+
+# --- Flutter / Dart / iOS / Desktop ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+**/doc/api/
+*.ipa
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/ephemeral/
+**/ios/Runner/GeneratedPluginRegistrant.*
+**/macos/Flutter/ephemeral/
+**/macos/Pods/
+**/windows/flutter/ephemeral/
+**/linux/flutter/ephemeral/
 
 # --- IDEs & Editors ---
 .idea/
