@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     refresh_token_expire_days: int = 7
 
+    # Firebase Auth Project ID (recommended so any Gmail can sign in easily).
+    firebase_project_id: str = ""
+
+    # Comma-separated list of allowed Google OAuth Client IDs (legacy/fallback).
+    google_client_id: str = ""
+
     database_url: str = "sqlite:///./smart_study.db"
 
     upload_dir: str = "./storage/uploads"
@@ -46,6 +52,14 @@ class Settings(BaseSettings):
     @property
     def max_upload_size_bytes(self) -> int:
         return self.max_upload_size_mb * 1024 * 1024
+
+    @property
+    def allowed_google_client_ids(self) -> list[str]:
+        return [
+            item.strip()
+            for item in self.google_client_id.split(",")
+            if item.strip()
+        ]
 
     def ensure_storage_dirs(self) -> None:
         Path(self.upload_dir).mkdir(parents=True, exist_ok=True)

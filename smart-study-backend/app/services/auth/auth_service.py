@@ -1,6 +1,9 @@
+import secrets
+
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -11,6 +14,7 @@ from app.core.security import (
 from app.models.user import User
 from app.repositories.user_repo import UserRepository
 from app.schemas.auth import TokenResponse
+from app.services.auth.google_verifier import verify_google_id_token
 
 
 class AuthService:
@@ -33,6 +37,27 @@ class AuthService:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid email or password",
+            )
+        return TokenResponse(
+            access_token=create_access_token(user.id),
+            refresh_token=create_refresh_token(user.id),
+        )
+
+    def login_with_google(self, id_token: str) -> TokenResponse:
+        settings = get_settings()
+        info = verify_google_id_token(
+            id_token=id_token,
+            allowed_client_ids=settings.allowed_google_client_ids,
+            firebase_project_id=settings.firebase_project_id,
+        )
+        user = self.user_repo.get_by_email(info.email)
+        if not user:
+            # Generate an unguessable password hash to avoid DB schema migration.
+            random_password = secrets.token_urlsafe(32)
+            user = self.user_repo.create(
+                email=info.email,
+                full_name=info.full_name,
+                hashed_password=get_password_hash(random_password),
             )
         return TokenResponse(
             access_token=create_access_token(user.id),

@@ -5,6 +5,7 @@ from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.auth import (
+    GoogleLoginRequest,
     RefreshTokenRequest,
     TokenResponse,
     UserLoginRequest,
@@ -28,6 +29,11 @@ def register(payload: UserRegisterRequest, db: Session = Depends(get_db)):
 @router.post("/login", response_model=TokenResponse)
 def login(payload: UserLoginRequest, db: Session = Depends(get_db)):
     return AuthService(db).login(email=payload.email, password=payload.password)
+
+
+@router.post("/google", response_model=TokenResponse)
+def login_with_google(payload: GoogleLoginRequest, db: Session = Depends(get_db)):
+    return AuthService(db).login_with_google(payload.id_token)
 
 
 @router.post("/refresh", response_model=TokenResponse)
