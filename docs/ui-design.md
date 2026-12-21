@@ -3,7 +3,7 @@
 ## 1. Tổng Quan 9 Cụm Màn Hình Thiết Kế (MVP Baseline)
 
 > [!NOTE]
-> Bộ 9 màn hình dưới đây là **khung chuẩn MVP** (Baseline). Trong quá trình phát triển, mỗi cụm có thể mở rộng thành nhiều màn hình con (VD: *Login / Register / Quên mật khẩu*, *Chi tiết môn học*, *Quiz Hub / Play / Result*, *Sessions / Chat*...) qua **Nested NavGraph** nội bộ theo đúng Feature Domain của thành viên phụ trách (chi tiết tại [README.md](./README.md#L28-L41)).
+> Bộ 9 màn hình dưới đây là **khung chuẩn MVP** (Baseline). Trong quá trình phát triển, mỗi cụm có thể mở rộng thành nhiều màn hình con (VD: *Login / Register / Quên mật khẩu*, *Chi tiết môn học*, *Quiz Hub / Play / Result*, *Sessions / Chat*...) qua **Nested Feature Routing** nội bộ theo đúng Feature Domain của thành viên phụ trách (chi tiết tại [README.md](./README.md)).
 
 ![Smart Study UI Screens Overview](./assets/ui-screens-overview.png)
 
@@ -11,17 +11,17 @@
 
 ## 2. Ánh Xạ Cụm Màn Hình → Feature Domain, API Backend & Phân Công Sprint
 
-| STT | Cụm màn hình | Mô tả chính (gồm màn con mở rộng) | Module Android (`smartstudyandroid/`) | API Backend (`smart-study-backend/`) | Sprint & Phụ trách |
+| STT | Cụm màn hình | Mô tả chính (gồm màn con mở rộng) | Module Flutter (`smart-study-flutter/lib/`) | API Backend (`smart-study-backend/`) | Sprint & Phụ trách |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| **1** | **Onboarding / Welcome** | Giới thiệu ứng dụng (*"Học thông minh hơn mỗi ngày"*), nút **Bắt đầu học →** và **Đăng nhập** | `feature/auth` | `POST /auth/register`, `POST /auth/login` | Sprint 1 – **TV1** |
-| **2** | **Trang chủ (Home / Dashboard)** | Lời chào, tiến độ tuần, banner gọi nhanh **AI Gia sư**, mục **Tiếp tục học** theo môn, **Ôn tập hôm nay** (Quiz nhanh & Flashcards) | `feature/dashboard` | `GET /courses`, `GET /progress/summary`, `GET /flashcards/review` | Sprint 2 (khung) & Sprint 3 (data) – **TV2** |
-| **3** | **Thư viện của tôi (Courses & PDF)** | Tìm kiếm, lọc loại tài liệu, danh sách **Môn học**, **Tài liệu gần đây** kèm badge trạng thái (`Đã phân tích` / `Đang phân tích`), nút **+ Thêm tài liệu** | `feature/courses`, `feature/documents` | `GET/POST /courses`, `POST /documents/upload`, `GET /documents`, `GET /documents/{id}/status`, `DELETE /documents/{id}` | Sprint 1 – **TV3** |
-| **4** | **AI Gia sư (RAG Tutor)** | Hội thoại theo ngữ cảnh môn học, câu trả lời kèm thẻ **Citation** (`Tên file • Trang X`), nút gợi ý nhanh và ô nhập câu hỏi | `feature/tutor` | `POST /chat`, `GET /chat/sessions`, `GET /chat/sessions/{id}/messages`, `POST /chat/messages/{id}/feedback` | Sprint 2 – **TV4** |
-| **5** | **Xem tài liệu (PDF Reader)** | Xem nội dung tài liệu theo trang, highlight đoạn trích dẫn từ citation, thanh thao tác nhanh: **Hỏi AI / Tóm tắt / Tạo Quiz** | `feature/reader` | `GET /documents/{id}/status`, `GET /documents/{id}/file`, liên kết `citations[].page` | Sprint 2 – **TV3** |
-| **6** | **Luyện tập (Quiz)** | Trắc nghiệm 4 đáp án, đồng hồ đếm thời gian, thanh tiến độ câu hỏi, nộp bài & xem giải thích nguồn trang | `feature/quiz` | `POST /quizzes/generate`, `GET /quizzes`, `GET /quizzes/{id}`, `POST /quizzes/{id}/submit` | Sprint 2 – **TV1** |
-| **7** | **Flashcards** | Lật thẻ ghi nhớ (*Chạm để xem đáp án*) kèm 4 nút Spaced Repetition: **Chưa nhớ / Khó / Gần nhớ / Rất dễ** (`again` / `hard` / `good` / `easy`) | `feature/flashcards` | `POST /flashcards/generate`, `GET /flashcards/review`, `POST /flashcards/{id}/review` | Sprint 3 – **TV4** |
-| **8** | **Tiến độ học tập (Progress)** | Thẻ chỉ số (Chuỗi ngày, Điểm TB Quiz, Số bài), biểu đồ thời gian học trong tuần, mục **Kiến thức cần cải thiện** (chủ đề yếu) | `feature/progress` | `GET /progress/summary` | Sprint 3 – **TV2** |
-| **9** | **Cá nhân (Profile & Settings)** | Thông tin tài khoản, tổng giờ học / số tài liệu / streak, cài đặt (Mục tiêu học tập, Nhắc nhở, Giao diện, Ngôn ngữ, Đăng xuất) | `feature/profile` | `GET /auth/me` | Sprint 3 – **TV1** |
+| **1** | **Onboarding / Welcome** | Giới thiệu ứng dụng (*"Học thông minh hơn mỗi ngày"*), nút **Bắt đầu học →** và **Đăng nhập** | `features/auth` | `POST /auth/register`, `POST /auth/login` | Sprint 1 – **TV1** |
+| **2** | **Trang chủ (Home / Dashboard)** | Lời chào, tiến độ tuần, banner gọi nhanh **AI Gia sư**, mục **Tiếp tục học** theo môn, **Ôn tập hôm nay** (Quiz nhanh & Flashcards) | `features/dashboard` | `GET /courses`, `GET /progress/summary`, `GET /flashcards/review` | Sprint 2 (khung) & Sprint 3 (data) – **TV2** |
+| **3** | **Thư viện của tôi (Courses & PDF)** | Tìm kiếm, lọc loại tài liệu, danh sách **Môn học**, **Tài liệu gần đây** kèm badge trạng thái (`Đã phân tích` / `Đang phân tích`), nút **+ Thêm tài liệu** | `features/courses`, `features/documents` | `GET/POST /courses`, `POST /documents/upload`, `GET /documents`, `GET /documents/{id}/status`, `DELETE /documents/{id}` | Sprint 1 – **TV3** |
+| **4** | **AI Gia sư (RAG Tutor)** | Hội thoại theo ngữ cảnh môn học, câu trả lời kèm thẻ **Citation** (`Tên file • Trang X`), nút gợi ý nhanh và ô nhập câu hỏi | `features/tutor` | `POST /chat`, `GET /chat/sessions`, `GET /chat/sessions/{id}/messages`, `POST /chat/messages/{id}/feedback` | Sprint 2 – **TV4** |
+| **5** | **Xem tài liệu (PDF Reader)** | Xem nội dung tài liệu theo trang, highlight đoạn trích dẫn từ citation, thanh thao tác nhanh: **Hỏi AI / Tóm tắt / Tạo Quiz** | `features/reader` | `GET /documents/{id}/status`, `GET /documents/{id}/file`, liên kết `citations[].page` | Sprint 2 – **TV3** |
+| **6** | **Luyện tập (Quiz)** | Trắc nghiệm 4 đáp án, đồng hồ đếm thời gian, thanh tiến độ câu hỏi, nộp bài & xem giải thích nguồn trang | `features/quiz` | `POST /quizzes/generate`, `GET /quizzes`, `GET /quizzes/{id}`, `POST /quizzes/{id}/submit` | Sprint 2 – **TV1** |
+| **7** | **Flashcards** | Lật thẻ ghi nhớ (*Chạm để xem đáp án*) kèm 4 nút Spaced Repetition: **Chưa nhớ / Khó / Gần nhớ / Rất dễ** (`again` / `hard` / `good` / `easy`) | `features/flashcards` | `POST /flashcards/generate`, `GET /flashcards/review`, `POST /flashcards/{id}/review` | Sprint 3 – **TV4** |
+| **8** | **Tiến độ học tập (Progress)** | Thẻ chỉ số (Chuỗi ngày, Điểm TB Quiz, Số bài), biểu đồ thời gian học trong tuần, mục **Kiến thức cần cải thiện** (chủ đề yếu) | `features/progress` | `GET /progress/summary` | Sprint 3 – **TV2** |
+| **9** | **Cá nhân (Profile & Settings)** | Thông tin tài khoản, tổng giờ học / số tài liệu / streak, cài đặt (Mục tiêu học tập, Nhắc nhở, Giao diện, Ngôn ngữ, Đăng xuất) | `features/profile` | `GET /auth/me` | Sprint 3 – **TV1** |
 
 ---
 
@@ -41,11 +41,11 @@
 
 ---
 
-## 4. Quy Ước Design System (Material 3 – `core/designsystem`)
-- **Màu chủ đạo (Primary)**: Xanh dương học thuật (`#0B63CE` / `#1976D2`) trên nền sáng sạch (`#F7F9FC`, thẻ trắng `#FFFFFF` bo góc `16dp`).
+## 4. Quy Ước Design System (Material 3 – `lib/core/designsystem`)
+- **Màu chủ đạo (Primary)**: Xanh dương học thuật (`#0B63CE` / `#1976D2`) trên nền sáng sạch (`#F7F9FC`, thẻ trắng `#FFFFFF` bo góc `16`).
 - **Màu trạng thái & Spaced Repetition**:
   - `Chưa nhớ (Again)` / Lỗi: Đỏ nhạt (`#FEE2E2` / `#DC2626`)
   - `Khó (Hard)` / Đang xử lý: Vàng cam nhạt (`#FEF3C7` / `#D97706`)
   - `Gần nhớ (Good)`: Xanh dương nhạt (`#DBEAFE` / `#2563EB`)
   - `Rất dễ (Easy)` / Đã phân tích (`READY`): Xanh lá nhạt (`#DCFCE7` / `#16A34A`)
-- **Bottom Navigation Bar (5 tab)**: `Home` · `Thư viện` · `Luyện tập` · `Tiến độ` · `Cá nhân`.
+- **Bottom `NavigationBar` (5 tab)**: `Home` · `Thư viện` · `Luyện tập` · `Tiến độ` · `Cá nhân`.

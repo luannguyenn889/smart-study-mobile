@@ -21,6 +21,7 @@ if not exist ".env" (
 echo ==================================================
 echo   Smart Study Backend (FastAPI + ChromaDB RAG)
 echo   Swagger UI : http://localhost:8000/docs
+echo   Local/iOS  : http://localhost:8000/api/v1
 echo   Emulator   : http://10.0.2.2:8000/api/v1
 echo ==================================================
 echo.

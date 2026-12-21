@@ -31,14 +31,15 @@ cd d:\smart-study-mobile\smart-study-backend
 # 2. Tạo file .env từ mẫu (tùy chỉnh LLM_PROVIDER, DATABASE_URL nếu cần)
 Copy-Item .env.example .env
 
-# 3. Chạy server (bind 0.0.0.0 để Android qua LAN/Emulator kết nối được)
+# 3. Chạy server (bind 0.0.0.0 để Flutter qua Emulator/Simulator/LAN kết nối được)
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 - Swagger UI: `http://localhost:8000/docs`
 - Health check: `http://localhost:8000/health`
 - Android Emulator gọi: `http://10.0.2.2:8000/api/v1`
-- Máy Android thật cùng Wi-Fi gọi: `http://<IP_LAN_CUA_MAY_TINH>:8000/api/v1`
+- iOS Simulator / Web / Desktop (cùng máy) gọi: `http://localhost:8000/api/v1`
+- Điện thoại thật (Android / iOS) cùng Wi-Fi gọi: `http://<IP_LAN_CUA_MAY_TINH>:8000/api/v1`
 
 ## 3. Chạy Kiểm Thử (`pytest`)
 ```powershell
