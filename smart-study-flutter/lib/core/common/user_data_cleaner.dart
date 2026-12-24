@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../database/app_database.dart';
+
 /// Interface for wiping user-scoped local cache on logout or session expiry.
 abstract interface class UserDataCleaner {
   Future<void> clearUserData(String userId);
@@ -14,5 +16,15 @@ class NoOpUserDataCleaner implements UserDataCleaner {
 }
 
 final userDataCleanerProvider = Provider<UserDataCleaner>(
-  (ref) => const NoOpUserDataCleaner(),
+  (ref) => DatabaseUserDataCleaner(ref.watch(appDatabaseProvider)),
 );
+
+class DatabaseUserDataCleaner implements UserDataCleaner {
+  const DatabaseUserDataCleaner(this._database);
+
+  final AppDatabase _database;
+
+  @override
+  Future<void> clearUserData(String userId) =>
+      _database.clearUserData(userId);
+}
