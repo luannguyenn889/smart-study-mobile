@@ -67,15 +67,17 @@ class DocumentService:
         if not doc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
 
-        # 1. Remove vectors from ChromaDB
-        get_vector_store().delete_by_document(doc.id)
-
-        # 2. Remove physical PDF file if present
-        if doc.storage_path and os.path.exists(doc.storage_path):
+        # Retain the DB row until physical cleanup succeeds so deletion can be retried.
+        if doc.storage_path:
             try:
                 os.remove(doc.storage_path)
-            except OSError:
+            except FileNotFoundError:
                 pass
+            except OSError as error:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Unable to remove PDF file; retry the deletion",
+                ) from error
 
-        # 3. Remove DB row (cascades document_chunks)
+        get_vector_store().delete_by_document(doc.id)
         self.doc_repo.delete(doc)

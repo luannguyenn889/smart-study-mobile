@@ -41,7 +41,12 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 - iOS Simulator / Web / Desktop (cùng máy) gọi: `http://localhost:8000/api/v1`
 - Điện thoại thật (Android / iOS) cùng Wi-Fi gọi: `http://<IP_LAN_CUA_MAY_TINH>:8000/api/v1`
 
-## 3. Chạy Kiểm Thử (`pytest`)
+## 3. API tài liệu PDF
+
+- `GET /api/v1/documents/{document_id}/file` trả PDF với `Content-Type: application/pdf`; endpoint yêu cầu đăng nhập và chỉ đọc được tài liệu thuộc tài khoản hiện tại.
+- Xóa tài liệu hoặc môn học chỉ xóa bản ghi/vector sau khi dọn file PDF trên đĩa thành công. Nếu hệ thống không xóa được file, API trả lỗi để giữ bản ghi và cho phép thử xóa lại.
+
+## 4. Chạy Kiểm Thử (`pytest`)
 ```powershell
 .\venv\Scripts\pytest.exe -v
 ```

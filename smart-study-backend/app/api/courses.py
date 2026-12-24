@@ -1,3 +1,5 @@
+import os
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
@@ -69,6 +71,21 @@ def delete_course(
     course = repo.get_for_user(course_id, current_user.id)
     if not course:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found")
+
+    # Keep the course and document rows intact until every physical file has
+    # been removed; a failed cleanup can then be retried through this endpoint.
+    for document in course.documents:
+        if document.storage_path:
+            try:
+                os.remove(document.storage_path)
+            except FileNotFoundError:
+                pass
+            except OSError as error:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Unable to remove course PDF files; retry the deletion",
+                ) from error
+
     get_vector_store().delete_by_course(course.id)
     repo.delete(course)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
