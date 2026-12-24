@@ -176,6 +176,12 @@ def test_two_accounts_strict_data_isolation(client: TestClient):
     ).json()["id"]
     doc_a = _upload_pdf(client, headers_a, course_a, "secret_a.pdf", ["Private lecture note A"])
 
+    file_resp = client.get(f"/api/v1/documents/{doc_a}/file", headers=headers_a)
+    assert file_resp.status_code == 200
+    assert file_resp.headers["content-type"] == "application/pdf"
+    assert file_resp.content.startswith(b"%PDF-")
+    assert client.get(f"/api/v1/documents/{doc_a}/file", headers=headers_b).status_code == 404
+
     # User B lists must be empty
     assert client.get("/api/v1/courses", headers=headers_b).json() == []
     assert client.get("/api/v1/documents", headers=headers_b).json() == []
@@ -212,10 +218,56 @@ def test_two_accounts_strict_data_isolation(client: TestClient):
     assert _doc_exists(doc_a)
 
 
-@pytest.mark.xfail(
-    strict=False,
-    reason="Waiting for TV3 S1 fix: delete_course() does not remove physical PDF files on disk",
-)
+def test_upload_enforces_pdf_header_empty_and_exact_size_limit(client: TestClient):
+    headers = _register_and_auth(client, "tv3_upload_limit@example.com", "TV3 Upload")
+    course_id = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"name": "PDF validation"},
+    ).json()["id"]
+
+    empty = client.post(
+        "/api/v1/documents/upload",
+        headers=headers,
+        data={"course_id": course_id},
+        files={"file": ("empty.pdf", b"", "application/pdf")},
+    )
+    assert empty.status_code == 400
+
+    invalid_header = client.post(
+        "/api/v1/documents/upload",
+        headers=headers,
+        data={"course_id": course_id},
+        files={"file": ("invalid.pdf", b"not-a-pdf", "application/pdf")},
+    )
+    assert invalid_header.status_code == 400
+
+    max_size = get_settings().max_upload_size_bytes
+    valid_pdf = _create_pdf_bytes(["PDF size boundary"])
+    exact_size_pdf = valid_pdf + b" " * (max_size - len(valid_pdf))
+    exact = client.post(
+        "/api/v1/documents/upload",
+        headers=headers,
+        data={"course_id": course_id},
+        files={"file": ("exact.pdf", exact_size_pdf, "application/pdf")},
+    )
+    assert exact.status_code == 202
+    assert exact.json()["file_size_bytes"] == max_size
+
+    too_large = client.post(
+        "/api/v1/documents/upload",
+        headers=headers,
+        data={"course_id": course_id},
+        files={"file": ("too_large.pdf", exact_size_pdf + b" ", "application/pdf")},
+    )
+    assert too_large.status_code == 413
+
+    assert client.delete(
+        f"/api/v1/documents/{exact.json()['id']}",
+        headers=headers,
+    ).status_code == 204
+
+
 def test_delete_course_cleans_all_physical_files_and_preserves_other_courses(
     client: TestClient,
 ):
@@ -247,10 +299,6 @@ def test_delete_course_cleans_all_physical_files_and_preserves_other_courses(
     assert _count_vectors_for({"course_id": c2}) >= 1
 
 
-@pytest.mark.xfail(
-    strict=False,
-    reason="Waiting for TV3 S1 fix: delete_document() swallows OSError",
-)
 def test_delete_document_oserror_reports_error_and_retry_succeeds(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -282,10 +330,6 @@ def test_delete_document_oserror_reports_error_and_retry_succeeds(
     assert _count_vectors_for({"document_id": doc_id}) == 0
 
 
-@pytest.mark.xfail(
-    strict=False,
-    reason="Waiting for TV3 S1 fix: delete_course() does not delete physical files or handle OSError",
-)
 def test_delete_course_oserror_reports_error_and_retry_succeeds(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
