@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +9,8 @@ import 'core/common/session_state.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/google_sign_in_service.dart';
 import 'features/auth/navigation/auth_routes.dart';
+import 'features/courses/navigation/library_routes.dart';
+import 'features/courses/presentation/library_view_model.dart';
 import 'features/profile/navigation/profile_routes.dart';
 import 'features/profile/presentation/profile_screen.dart';
 import 'features/quiz/navigation/quiz_routes.dart';
@@ -14,17 +18,12 @@ import 'features/quiz/presentation/quiz_placeholder_screen.dart';
 import 'features/tutor/navigation/tutor_routes.dart';
 import 'features/tutor/presentation/ai_prep_demo_screen.dart';
 
-// Temporary post-login route until the full AppRouter is wired.
-const String _libraryDemoRoute = '/library';
+const String _libraryDemoRoute = LibraryRoutes.library;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeFirebaseSafely();
-  runApp(
-    const ProviderScope(
-      child: SmartStudyApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: SmartStudyApp()));
 }
 
 final _tempRouterProvider = Provider<GoRouter>((ref) {
@@ -53,9 +52,7 @@ final _tempRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: <RouteBase>[
-      ...buildAuthRoutes(
-        onAuthenticated: () {},
-      ),
+      ...buildAuthRoutes(onAuthenticated: () {}),
       GoRoute(
         path: TutorRoutes.demo,
         builder: (context, state) => const AiPrepDemoScreen(),
@@ -65,14 +62,7 @@ final _tempRouterProvider = Provider<GoRouter>((ref) {
           return _TempDemoShell(navigationShell: navigationShell);
         },
         branches: <StatefulShellBranch>[
-          StatefulShellBranch(
-            routes: <RouteBase>[
-              GoRoute(
-                path: _libraryDemoRoute,
-                builder: (context, state) => const _TempLibraryPlaceholder(),
-              ),
-            ],
-          ),
+          StatefulShellBranch(routes: <RouteBase>[...LibraryRoutes.routes]),
           StatefulShellBranch(
             routes: <RouteBase>[
               GoRoute(
@@ -171,9 +161,7 @@ class _SmartStudyAppState extends ConsumerState<SmartStudyApp> {
           fontWeight: FontWeight.w600,
         ),
         iconTheme: IconThemeData(color: colorScheme.primary, size: 18),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(999),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       ),
     );
   }
@@ -194,21 +182,50 @@ class _SmartStudyAppState extends ConsumerState<SmartStudyApp> {
 }
 
 // TODO: Replace temporary 3-tab shell with the full 5-tab NavigationBar.
-class _TempDemoShell extends StatelessWidget {
+class _TempDemoShell extends ConsumerStatefulWidget {
   const _TempDemoShell({required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
+  ConsumerState<_TempDemoShell> createState() => _TempDemoShellState();
+}
+
+class _TempDemoShellState extends ConsumerState<_TempDemoShell> {
+  late int _currentBranchIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentBranchIndex = widget.navigationShell.currentIndex;
+  }
+
+  @override
+  void didUpdateWidget(covariant _TempDemoShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final currentIndex = widget.navigationShell.currentIndex;
+    final previousIndex = _currentBranchIndex;
+    _currentBranchIndex = currentIndex;
+    if (previousIndex == currentIndex) return;
+
+    final library = ref.read(libraryViewModelProvider.notifier);
+    if (currentIndex == 0) {
+      unawaited(library.load());
+    } else if (previousIndex == 0) {
+      library.pausePolling();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: navigationShell,
+      body: widget.navigationShell,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
+        selectedIndex: widget.navigationShell.currentIndex,
         onDestinationSelected: (index) {
-          navigationShell.goBranch(
+          widget.navigationShell.goBranch(
             index,
-            initialLocation: index == navigationShell.currentIndex,
+            initialLocation: index == widget.navigationShell.currentIndex,
           );
         },
         destinations: const <NavigationDestination>[
@@ -228,70 +245,6 @@ class _TempDemoShell extends StatelessWidget {
             label: 'Cá nhân',
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _TempLibraryPlaceholder extends StatelessWidget {
-  const _TempLibraryPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Thư viện')),
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 88),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    Icons.library_books_rounded,
-                    size: 36,
-                    color: colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Thư viện của tôi',
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Danh sách môn học và tài liệu PDF sẽ hiển thị tại đây.',
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  height: 48,
-                  child: FilledButton.icon(
-                    onPressed: () => context.push(TutorRoutes.demo),
-                    icon: const Icon(Icons.auto_awesome_rounded),
-                    label: const Text('Mở Demo AI Gia sư (TV4 S1)'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
