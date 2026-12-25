@@ -11,14 +11,105 @@ import 'package:smart_study_flutter/core/storage/storage_providers.dart';
 import 'package:smart_study_flutter/features/auth/data/auth_models.dart';
 import 'package:smart_study_flutter/features/auth/data/auth_repository.dart';
 import 'package:smart_study_flutter/features/auth/data/google_sign_in_service.dart';
+import 'package:smart_study_flutter/features/courses/data/course_model.dart';
+import 'package:smart_study_flutter/features/courses/data/course_repository.dart';
 import 'package:smart_study_flutter/features/courses/navigation/library_routes.dart';
 import 'package:smart_study_flutter/features/dashboard/data/dashboard_repository.dart';
 import 'package:smart_study_flutter/features/dashboard/navigation/dashboard_routes.dart';
+import 'package:smart_study_flutter/features/documents/data/document_model.dart';
+import 'package:smart_study_flutter/features/documents/data/document_repository.dart';
 import 'package:smart_study_flutter/features/progress/navigation/progress_routes.dart';
+import 'package:smart_study_flutter/features/quiz/data/quiz_models.dart';
+import 'package:smart_study_flutter/features/quiz/data/quiz_repository.dart';
 import 'package:smart_study_flutter/features/tutor/navigation/tutor_routes.dart';
 import 'package:smart_study_flutter/main.dart';
 
 import '../../helpers/fakes.dart';
+
+class _StubCourseRepository implements CourseRepository {
+  @override
+  Future<Result<void>> delete(String userId, String courseId) async =>
+      const Success<void>(null);
+
+  @override
+  Future<List<CourseModel>> readCached(String userId) async =>
+      const <CourseModel>[];
+
+  @override
+  Future<Result<List<CourseModel>>> refresh(String userId) async =>
+      const Success<List<CourseModel>>(<CourseModel>[]);
+
+  @override
+  Future<Result<CourseModel>> save({
+    required String userId,
+    required String? courseId,
+    required String name,
+    required String? description,
+    required String? colorHex,
+  }) =>
+      throw UnimplementedError();
+}
+
+class _StubDocumentRepository implements DocumentRepository {
+  @override
+  Future<Result<void>> delete(String userId, String documentId) async =>
+      const Success<void>(null);
+
+  @override
+  Future<List<DocumentModel>> readCached(
+    String userId, {
+    String? courseId,
+  }) async =>
+      const <DocumentModel>[];
+
+  @override
+  Future<Result<List<int>>> readPdf(String documentId) async =>
+      const Success<List<int>>(<int>[]);
+
+  @override
+  Future<Result<List<DocumentModel>>> refresh(
+    String userId, {
+    String? courseId,
+  }) async =>
+      const Success<List<DocumentModel>>(<DocumentModel>[]);
+
+  @override
+  Future<Result<DocumentModel>> refreshStatus(
+    String userId,
+    DocumentModel document,
+  ) async =>
+      Success<DocumentModel>(document);
+
+  @override
+  Future<Result<DocumentModel>> upload({
+    required String userId,
+    required String courseId,
+    required String filename,
+    required List<int> bytes,
+  }) =>
+      throw UnimplementedError();
+}
+
+class _StubQuizRepository implements QuizRepository {
+  @override
+  Future<Result<QuizModel>> generateQuiz(QuizGenerateRequest request) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Result<QuizModel>> getQuiz(String quizId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Result<List<QuizModel>>> listQuizzes({String? courseId}) async =>
+      const Success<List<QuizModel>>(<QuizModel>[]);
+
+  @override
+  Future<Result<QuizSubmitResultModel>> submitQuiz({
+    required String quizId,
+    required List<QuizSubmitAnswer> answers,
+  }) =>
+      throw UnimplementedError();
+}
 
 class _EmptyDashboardRepository implements DashboardRepository {
   @override
@@ -97,6 +188,10 @@ void main() {
           authRepositoryProvider.overrideWithValue(authRepo),
           googleSignInServiceProvider
               .overrideWithValue(FakeGoogleSignInService()),
+          courseRepositoryProvider.overrideWithValue(_StubCourseRepository()),
+          documentRepositoryProvider
+              .overrideWithValue(_StubDocumentRepository()),
+          quizRepositoryProvider.overrideWithValue(_StubQuizRepository()),
           dashboardRepositoryProvider
               .overrideWithValue(_EmptyDashboardRepository()),
         ],
