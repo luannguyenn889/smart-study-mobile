@@ -10,6 +10,8 @@ Future<CourseDocumentSelection?> showCourseDocumentPickerSheet(
   required List<SelectableDocument> documents,
   String? initialCourseId,
   List<String> initialDocumentIds = const [],
+  Set<String> reindexingDocumentIds = const <String>{},
+  ValueChanged<SelectableDocument>? onReindexDocument,
   bool isLoading = false,
   String? errorMessage,
   VoidCallback? onRetry,
@@ -31,6 +33,8 @@ Future<CourseDocumentSelection?> showCourseDocumentPickerSheet(
           documents: documents,
           initialCourseId: initialCourseId,
           initialDocumentIds: initialDocumentIds,
+          reindexingDocumentIds: reindexingDocumentIds,
+          onReindexDocument: onReindexDocument,
           isLoading: isLoading,
           errorMessage: errorMessage,
           onRetry: onRetry,
@@ -55,6 +59,8 @@ class CourseDocumentPickerSheet extends StatefulWidget {
     this.title = 'Chọn môn học & tài liệu',
     this.initialCourseId,
     this.initialDocumentIds = const [],
+    this.reindexingDocumentIds = const <String>{},
+    this.onReindexDocument,
     this.isLoading = false,
     this.errorMessage,
     this.onRetry,
@@ -65,6 +71,8 @@ class CourseDocumentPickerSheet extends StatefulWidget {
   final List<SelectableDocument> documents;
   final String? initialCourseId;
   final List<String> initialDocumentIds;
+  final Set<String> reindexingDocumentIds;
+  final ValueChanged<SelectableDocument>? onReindexDocument;
   final bool isLoading;
   final String? errorMessage;
   final VoidCallback? onRetry;
@@ -409,6 +417,10 @@ class _CourseDocumentPickerSheetState extends State<CourseDocumentPickerSheet> {
                   key: ValueKey('doc_${doc.id}'),
                   document: doc,
                   isSelected: isSelected,
+                  isReindexing: widget.reindexingDocumentIds.contains(doc.id),
+                  onReindex: widget.onReindexDocument == null
+                      ? null
+                      : () => widget.onReindexDocument!(doc),
                   onTap: doc.isSelectable ? () => _toggleDocument(doc) : null,
                 );
               },
@@ -447,11 +459,15 @@ class _DocumentOptionTile extends StatelessWidget {
     required this.document,
     required this.isSelected,
     required this.onTap,
+    this.isReindexing = false,
+    this.onReindex,
   });
 
   final SelectableDocument document;
   final bool isSelected;
   final VoidCallback? onTap;
+  final bool isReindexing;
+  final VoidCallback? onReindex;
 
   @override
   Widget build(BuildContext context) {
@@ -492,9 +508,15 @@ class _DocumentOptionTile extends StatelessWidget {
             ? colorScheme.surface
             : colorScheme.surfaceContainerHighest.withValues(alpha: 0.45);
 
+    final metaParts = <String>[
+      if (document.pageCount > 0) '${document.pageCount} trang',
+      if (document.chunkCount > 0) '${document.chunkCount} đoạn RAG',
+    ];
+    final metaLabel = metaParts.join(' · ');
+
     final semanticsLabel = isSelectable
-        ? '${document.filename}, ${document.status.vietnameseLabel}, '
-            '${document.pageCount} trang'
+        ? '${document.filename}, ${document.status.vietnameseLabel}'
+            '${metaLabel.isNotEmpty ? ', $metaLabel' : ''}'
         : '${document.filename}, ${document.status.vietnameseLabel}, '
             'không thể chọn';
 
@@ -594,9 +616,9 @@ class _DocumentOptionTile extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                              if (document.pageCount > 0)
+                              if (metaLabel.isNotEmpty)
                                 Text(
-                                  '${document.pageCount} trang',
+                                  metaLabel,
                                   style: textTheme.labelSmall?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
                                   ),
@@ -621,7 +643,35 @@ class _DocumentOptionTile extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
+                    if (onReindex != null &&
+                        (document.status == AiDocumentStatus.ready ||
+                            document.status == AiDocumentStatus.failed ||
+                            isReindexing))
+                      IconButton(
+                        key: ValueKey('reindex_${document.id}'),
+                        tooltip: 'Lập chỉ mục lại RAG',
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        onPressed: isReindexing ? null : onReindex,
+                        icon: isReindexing
+                            ? SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colorScheme.primary,
+                                ),
+                              )
+                            : Icon(
+                                Icons.sync_rounded,
+                                size: 20,
+                                color: colorScheme.primary,
+                              ),
+                      ),
+                    const SizedBox(width: 4),
                     ExcludeSemantics(
                       child: SizedBox(
                         width: 28,

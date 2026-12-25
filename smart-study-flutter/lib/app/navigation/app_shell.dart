@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/courses/presentation/library_view_model.dart';
+import '../../features/tutor/navigation/tutor_routes.dart';
 
 /// Khung điều hướng chính gồm Bottom `NavigationBar` 5 tab:
 /// `Home` · `Thư viện` · `Luyện tập` · `Tiến độ` · `Cá nhân`.
@@ -57,8 +58,26 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
+    final aiTutorFab = FloatingActionButton.extended(
+      key: const ValueKey('app_shell_ai_tutor_fab'),
+      heroTag: 'app_shell_ai_tutor_fab',
+      tooltip: 'Mở AI Gia sư',
+      backgroundColor: colorScheme.primaryContainer,
+      foregroundColor: colorScheme.onPrimaryContainer,
+      onPressed: () => context.push(TutorRoutes.root),
+      icon: const Icon(Icons.auto_awesome_rounded),
+      label: const Text('AI Gia sư'),
+    );
+
     return Scaffold(
       body: widget.navigationShell,
+      floatingActionButton:
+          widget.navigationShell.currentIndex == AppShell.libraryTabIndex
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 72),
+                  child: aiTutorFab,
+                )
+              : aiTutorFab,
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: colorScheme.outlineVariant)),

@@ -170,4 +170,95 @@ void main() {
     await tester.pumpAndSettle();
     expect(retried, isTrue);
   });
+
+  testWidgets('shows RAG chunk count metadata cleanly at 360dp and 1.3x', (tester) async {
+    const ragDocs = [
+      SelectableDocument(
+        id: 'd-rag-1',
+        courseId: 'c1',
+        filename: 'Introduction_to_Software_Design_Java.pdf',
+        status: AiDocumentStatus.ready,
+        pageCount: 303,
+        chunkCount: 1297,
+      ),
+    ];
+
+    await pumpThemedWidget(
+      tester,
+      CourseDocumentPickerSheet(
+        courses: courses,
+        documents: ragDocs,
+        onApply: (_) {},
+      ),
+      surfaceSize: const Size(360, 800),
+      textScale: 1.3,
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('303 trang · 1297 đoạn RAG'), findsOneWidget);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'renders reindex button (>=48dp) and spinner (${brightness.name}, 360dp, 1.3x)',
+      (tester) async {
+        SelectableDocument? reindexed;
+        const docs = [
+          SelectableDocument(
+            id: 'd-reindex-1',
+            courseId: 'c1',
+            filename: 'Introduction_to_Software_Design_Java.pdf',
+            status: AiDocumentStatus.ready,
+            pageCount: 303,
+            chunkCount: 1297,
+          ),
+          SelectableDocument(
+            id: 'd-reindex-2',
+            courseId: 'c1',
+            filename: 'Slide_Chuong_2.pdf',
+            status: AiDocumentStatus.ready,
+            pageCount: 40,
+            chunkCount: 85,
+          ),
+        ];
+
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildSmartStudyTestTheme(brightness),
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(360, 800),
+                textScaler: TextScaler.linear(1.3),
+              ),
+              child: Scaffold(
+                body: CourseDocumentPickerSheet(
+                  courses: courses,
+                  documents: docs,
+                  reindexingDocumentIds: const {'d-reindex-2'},
+                  onReindexDocument: (doc) => reindexed = doc,
+                  onApply: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        final btn = find.byKey(const ValueKey('reindex_d-reindex-1'));
+        expect(btn, findsOneWidget);
+        expectMinTouchTarget(tester, btn);
+        await tester.tap(btn);
+        await tester.pump();
+        expect(reindexed?.id, 'd-reindex-1');
+
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      },
+    );
+  }
 }

@@ -17,10 +17,12 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
+from app.models.document import DocumentStatus
 from app.models.user import User
 from app.repositories.document_repo import DocumentRepository
 from app.schemas.document import DocumentResponse, DocumentStatusResponse
 from app.services.documents.document_service import DocumentService
+from app.services.documents.embedder import SUPPORTED_EMBEDDING_PROVIDERS
 from app.workers.ingest_worker import ingest_document_task
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
@@ -78,6 +80,40 @@ def get_document_file(
     if not file_path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="PDF file not found")
     return FileResponse(file_path, media_type="application/pdf", filename=doc.filename)
+
+
+@router.post("/{document_id}/reindex", response_model=DocumentResponse, status_code=status.HTTP_202_ACCEPTED)
+def reindex_document(
+    document_id: str,
+    background_tasks: BackgroundTasks,
+    embedding_provider: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    repo = DocumentRepository(db)
+    doc = repo.get_for_user(document_id, current_user.id)
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+    if not Path(doc.storage_path).is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="PDF file not found")
+
+    resolved_provider: str | None = None
+    if embedding_provider is not None:
+        normalized = embedding_provider.strip().lower()
+        if normalized not in SUPPORTED_EMBEDDING_PROVIDERS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Unsupported embedding provider '{embedding_provider}'. "
+                    f"Choose one of: {', '.join(SUPPORTED_EMBEDDING_PROVIDERS)}."
+                ),
+            )
+        resolved_provider = normalized
+
+    repo.update_status(doc, DocumentStatus.PROCESSING, error_message=None)
+    background_tasks.add_task(ingest_document_task, doc.id, resolved_provider)
+    return doc
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)

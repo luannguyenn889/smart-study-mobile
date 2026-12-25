@@ -17,6 +17,23 @@ class ChatRequest(BaseModel):
     document_ids: list[str] | None = None
     session_id: str | None = None
     top_k: int | None = Field(default=None, ge=1, le=15)
+    model: str | None = None
+    embedding_provider: str | None = None
+
+
+class RAGConfigResponse(BaseModel):
+    embedding_provider: str
+    available_embedding_providers: list[str]
+    reranker_provider: str
+    available_reranker_providers: list[str]
+    llm_provider: str
+    gemini_model: str
+    available_gemini_models: list[str]
+    ollama_model: str
+    available_ollama_models: list[str]
+    hybrid_enabled: bool
+    crag_enabled: bool
+    ocr_enabled: bool
 
 
 class ChatResponse(BaseModel):

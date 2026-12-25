@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/designsystem/designsystem.dart';
 import '../../documents/data/document_model.dart';
 import '../navigation/library_routes.dart';
 import '../data/course_model.dart';
@@ -213,112 +214,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     LibraryViewModel viewModel, {
     CourseModel? course,
   }) async {
-    final nameController = TextEditingController(text: course?.name ?? '');
-    final descriptionController = TextEditingController(
-      text: course?.description ?? '',
-    );
-    final palette = _coursePalette(Theme.of(context).colorScheme);
-    var selectedColor = _parseCourseColor(course?.colorHex) ?? palette.first;
-    final formKey = GlobalKey<FormState>();
-
+    final palette = _coursePalette(context);
+    final initialColor =
+        _parseCourseColor(course?.colorHex) ?? palette.first.color;
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(course == null ? 'Tạo môn học' : 'Sửa môn học'),
-          content: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextFormField(
-                    controller: nameController,
-                    autofocus: true,
-                    maxLength: 255,
-                    decoration: const InputDecoration(labelText: 'Tên môn học'),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Vui lòng nhập tên môn học.'
-                        : null,
-                  ),
-                  TextField(
-                    controller: descriptionController,
-                    maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'Mô tả'),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Màu môn học',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 12,
-                    children: palette
-                        .map(
-                          (color) => Semantics(
-                            button: true,
-                            selected:
-                                color.toARGB32() == selectedColor.toARGB32(),
-                            label: 'Chọn màu ${_colorHex(color)}',
-                            child: InkWell(
-                              onTap: () =>
-                                  setDialogState(() => selectedColor = color),
-                              customBorder: const CircleBorder(),
-                              child: CircleAvatar(
-                                radius: 18,
-                                backgroundColor: color,
-                                child:
-                                    color.toARGB32() == selectedColor.toARGB32()
-                                    ? Icon(
-                                        Icons.check_rounded,
-                                        size: 18,
-                                        color:
-                                            ThemeData.estimateBrightnessForColor(
-                                                  color,
-                                                ) ==
-                                                Brightness.dark
-                                            ? Colors.white
-                                            : Colors.black,
-                                      )
-                                    : null,
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(growable: false),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Hủy'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                final saved = await viewModel.saveCourse(
-                  courseId: course?.id,
-                  name: nameController.text,
-                  description: descriptionController.text,
-                  colorHex: _colorHex(selectedColor),
-                );
-                if (saved && dialogContext.mounted) {
-                  Navigator.pop(dialogContext);
-                }
-              },
-              child: Text(course == null ? 'Tạo' : 'Lưu'),
-            ),
-          ],
-        ),
+      builder: (_) => _CourseEditorDialog(
+        course: course,
+        viewModel: viewModel,
+        palette: palette,
+        initialColor: initialColor,
       ),
     );
-    nameController.dispose();
-    descriptionController.dispose();
   }
 
   Future<void> _confirmDeleteCourse(CourseModel course) async {
@@ -518,82 +425,18 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
     LibraryViewModel viewModel, {
     required CourseModel course,
   }) async {
-    final name = TextEditingController(text: course.name);
-    final description = TextEditingController(text: course.description ?? '');
-    final formKey = GlobalKey<FormState>();
-    final theme = Theme.of(context).colorScheme;
-    final palette = _coursePalette(theme);
-    var color = _parseCourseColor(course.colorHex) ?? palette.first;
+    final palette = _coursePalette(context);
+    final initialColor =
+        _parseCourseColor(course.colorHex) ?? palette.first.color;
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Sửa môn học'),
-          content: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: name,
-                  maxLength: 255,
-                  decoration: const InputDecoration(labelText: 'Tên môn học'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Vui lòng nhập tên môn học.'
-                      : null,
-                ),
-                TextField(
-                  controller: description,
-                  maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Mô tả'),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 12,
-                  children: palette
-                      .map(
-                        (option) => IconButton(
-                          tooltip: _colorHex(option),
-                          onPressed: () => setState(() => color = option),
-                          icon: Icon(
-                            color.toARGB32() == option.toARGB32()
-                                ? Icons.check_circle
-                                : Icons.circle,
-                            color: option,
-                          ),
-                        ),
-                      )
-                      .toList(growable: false),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Hủy'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                final saved = await viewModel.saveCourse(
-                  courseId: course.id,
-                  name: name.text,
-                  description: description.text,
-                  colorHex: _colorHex(color),
-                );
-                if (saved && dialogContext.mounted) {
-                  Navigator.pop(dialogContext);
-                }
-              },
-              child: const Text('Lưu'),
-            ),
-          ],
-        ),
+      builder: (_) => _CourseEditorDialog(
+        course: course,
+        viewModel: viewModel,
+        palette: palette,
+        initialColor: initialColor,
       ),
     );
-    name.dispose();
-    description.dispose();
   }
 
   Future<void> _pickAndUpload(String courseId) async {
@@ -953,12 +796,275 @@ Color? _parseCourseColor(String? hex) {
   return null;
 }
 
-List<Color> _coursePalette(ColorScheme scheme) => [
-  scheme.primary,
-  scheme.secondary,
-  scheme.tertiary,
-  scheme.error,
-];
+class _CourseColorOption {
+  const _CourseColorOption({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+}
+
+List<_CourseColorOption> _coursePalette(BuildContext context) {
+  final scheme = Theme.of(context).colorScheme;
+  final semantic = SmartStudySemanticColors.of(context);
+  return [
+    _CourseColorOption(color: scheme.primary, label: 'Xanh dương'),
+    _CourseColorOption(color: semantic.onSuccessContainer, label: 'Xanh lá'),
+    _CourseColorOption(
+      color: semantic.onAccentPurpleContainer,
+      label: 'Tím',
+    ),
+    _CourseColorOption(color: semantic.onWarningContainer, label: 'Hổ phách'),
+    _CourseColorOption(color: semantic.onErrorContainer, label: 'Đỏ'),
+  ];
+}
 
 String _colorHex(Color color) =>
     '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
+
+class _CourseEditorDialog extends StatefulWidget {
+  const _CourseEditorDialog({
+    required this.viewModel,
+    required this.palette,
+    required this.initialColor,
+    this.course,
+  });
+
+  final CourseModel? course;
+  final LibraryViewModel viewModel;
+  final List<_CourseColorOption> palette;
+  final Color initialColor;
+
+  @override
+  State<_CourseEditorDialog> createState() => _CourseEditorDialogState();
+}
+
+class _CourseEditorDialogState extends State<_CourseEditorDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameController;
+  late final TextEditingController _descriptionController;
+  late Color _selectedColor;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.course?.name ?? '');
+    _descriptionController = TextEditingController(
+      text: widget.course?.description ?? '',
+    );
+    _selectedColor = widget.initialColor;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  String get _selectedColorLabel {
+    for (final option in widget.palette) {
+      if (option.color.toARGB32() == _selectedColor.toARGB32()) {
+        return option.label;
+      }
+    }
+    return 'Màu tùy chỉnh';
+  }
+
+  Future<void> _submit() async {
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+    final saved = await widget.viewModel.saveCourse(
+      courseId: widget.course?.id,
+      name: _nameController.text,
+      description: _descriptionController.text,
+      colorHex: _colorHex(_selectedColor),
+    );
+    if (!mounted) return;
+    if (saved) {
+      Navigator.pop(context);
+    } else {
+      setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isCreating = widget.course == null;
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      title: Text(isCreating ? 'Tạo môn học' : 'Sửa môn học'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextFormField(
+                controller: _nameController,
+                autofocus: true,
+                maxLength: 255,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Tên môn học',
+                  hintText: 'VD: Cấu trúc dữ liệu & Giải thuật',
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Vui lòng nhập tên môn học.'
+                    : null,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: _descriptionController,
+                maxLines: 3,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(
+                  labelText: 'Mô tả',
+                  hintText: 'Ghi chú ngắn về giảng viên, học kỳ...',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                children: [
+                  Text(
+                    'Màu môn học',
+                    style: textTheme.labelLarge,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      _selectedColorLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (var i = 0; i < widget.palette.length; i++)
+                    _buildColorSwatch(
+                      context,
+                      option: widget.palette[i],
+                      index: i,
+                      colorScheme: colorScheme,
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(64, AppSpacing.minTouchTarget),
+          ),
+          onPressed: _isSaving ? null : () => Navigator.pop(context),
+          child: const Text('Hủy'),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(88, AppSpacing.minTouchTarget),
+          ),
+          onPressed: _isSaving ? null : _submit,
+          child: _isSaving
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colorScheme.onPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(isCreating ? 'Đang tạo...' : 'Đang lưu...'),
+                  ],
+                )
+              : Text(isCreating ? 'Tạo' : 'Lưu'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildColorSwatch(
+    BuildContext context, {
+    required _CourseColorOption option,
+    required int index,
+    required ColorScheme colorScheme,
+  }) {
+    final isSelected = option.color.toARGB32() == _selectedColor.toARGB32();
+    final checkColor =
+        ThemeData.estimateBrightnessForColor(option.color) == Brightness.dark
+        ? colorScheme.onPrimary
+        : colorScheme.onSurface;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: 'Chọn màu ${option.label}',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: ValueKey('course_color_$index'),
+          onTap: _isSaving
+              ? null
+              : () => setState(() => _selectedColor = option.color),
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: AppSpacing.minTouchTarget,
+            height: AppSpacing.minTouchTarget,
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                width: 36,
+                height: 36,
+                padding: EdgeInsets.all(isSelected ? 2 : 0),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: isSelected
+                      ? Border.all(color: option.color, width: 2.5)
+                      : null,
+                ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: option.color,
+                    shape: BoxShape.circle,
+                  ),
+                  child: isSelected
+                      ? Icon(Icons.check_rounded, size: 18, color: checkColor)
+                      : null,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

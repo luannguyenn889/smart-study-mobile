@@ -17,6 +17,7 @@ class FakeTutorRepository implements TutorRepository {
 
   final List<ChatSessionModel> _sessions;
   final Map<String, List<ChatMessageModel>> _messagesBySession;
+  final List<String> reindexedDocumentIds = <String>[];
 
   static const List<CitationItem> sampleCitations = [
     CitationItem(
@@ -218,5 +219,14 @@ class FakeTutorRepository implements TutorRepository {
       statusCode: 404,
       message: 'Không tìm thấy tin nhắn cần đánh giá.',
     );
+  }
+
+  @override
+  Future<void> reindexDocument(
+    String documentId, {
+    String? embeddingProvider,
+  }) async {
+    await _maybeWaitAndThrow();
+    reindexedDocumentIds.add(documentId);
   }
 }

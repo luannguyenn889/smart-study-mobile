@@ -29,6 +29,8 @@ class ChatRequest {
     this.documentIds,
     this.sessionId,
     this.topK,
+    this.model,
+    this.embeddingProvider,
   }) : assert(question.length > 0 && question.length <= 4000),
        assert(topK == null || (topK >= 1 && topK <= 15));
 
@@ -37,6 +39,8 @@ class ChatRequest {
   final List<String>? documentIds;
   final String? sessionId;
   final int? topK;
+  final String? model;
+  final String? embeddingProvider;
 
   Map<String, dynamic> toJson() {
     return {
@@ -45,6 +49,8 @@ class ChatRequest {
       if (documentIds != null) 'document_ids': documentIds,
       if (sessionId != null) 'session_id': sessionId,
       if (topK != null) 'top_k': topK,
+      if (model != null) 'model': model,
+      if (embeddingProvider != null) 'embedding_provider': embeddingProvider,
     };
   }
 
@@ -56,6 +62,8 @@ class ChatRequest {
       documentIds: rawDocIds?.map((e) => e as String).toList(growable: false),
       sessionId: json['session_id'] as String?,
       topK: (json['top_k'] as num?)?.toInt(),
+      model: json['model'] as String?,
+      embeddingProvider: json['embedding_provider'] as String?,
     );
   }
 
@@ -65,6 +73,8 @@ class ChatRequest {
     List<String>? documentIds,
     String? sessionId,
     int? topK,
+    String? model,
+    String? embeddingProvider,
   }) {
     return ChatRequest(
       question: question ?? this.question,
@@ -72,6 +82,8 @@ class ChatRequest {
       documentIds: documentIds ?? this.documentIds,
       sessionId: sessionId ?? this.sessionId,
       topK: topK ?? this.topK,
+      model: model ?? this.model,
+      embeddingProvider: embeddingProvider ?? this.embeddingProvider,
     );
   }
 
@@ -84,7 +96,9 @@ class ChatRequest {
             courseId == other.courseId &&
             listEquals(documentIds, other.documentIds) &&
             sessionId == other.sessionId &&
-            topK == other.topK;
+            topK == other.topK &&
+            model == other.model &&
+            embeddingProvider == other.embeddingProvider;
   }
 
   @override
@@ -94,6 +108,8 @@ class ChatRequest {
     documentIds == null ? null : Object.hashAll(documentIds!),
     sessionId,
     topK,
+    model,
+    embeddingProvider,
   );
 }
 
