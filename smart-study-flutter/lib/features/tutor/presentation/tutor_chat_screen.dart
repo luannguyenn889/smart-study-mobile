@@ -40,13 +40,17 @@ class TutorChatScreen extends ConsumerStatefulWidget {
 }
 
 class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
+  static const double _scrollToBottomThreshold = 120;
+
   final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   StreamSubscription<TutorChatEvent>? _eventSub;
+  bool _showScrollToBottom = false;
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScrollChanged);
     Future.microtask(() {
       if (!mounted) return;
       final vm = ref.read(tutorChatViewModelProvider);
@@ -58,6 +62,16 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
         initialPrompt: widget.initialPrompt,
       );
     });
+  }
+
+  void _onScrollChanged() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    final distanceFromBottom = position.maxScrollExtent - position.pixels;
+    final shouldShow = distanceFromBottom > _scrollToBottomThreshold;
+    if (shouldShow != _showScrollToBottom && mounted) {
+      setState(() => _showScrollToBottom = shouldShow);
+    }
   }
 
   void _handleEvent(TutorChatEvent event) {
@@ -91,14 +105,23 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
     }
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom({bool userInitiated = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollController.hasClients) return;
-      _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-      );
+      if (!mounted || !_scrollController.hasClients) return;
+      final target = _scrollController.position.maxScrollExtent;
+      final reduceMotion = MediaQuery.disableAnimationsOf(context);
+      if (reduceMotion) {
+        _scrollController.jumpTo(target);
+      } else {
+        _scrollController.animateTo(
+          target,
+          duration: Duration(milliseconds: userInitiated ? 260 : 220),
+          curve: Curves.easeOut,
+        );
+      }
+      if (_showScrollToBottom && userInitiated) {
+        setState(() => _showScrollToBottom = false);
+      }
     });
   }
 
@@ -162,6 +185,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
   @override
   void dispose() {
     _eventSub?.cancel();
+    _scrollController.removeListener(_onScrollChanged);
     _inputController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -174,6 +198,8 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
       uiState: vm.state,
       inputController: _inputController,
       scrollController: _scrollController,
+      showScrollToBottom: _showScrollToBottom,
+      onScrollToBottom: () => _scrollToBottom(userInitiated: true),
       onSend: _send,
       onOpenDocumentPicker: _openDocumentPicker,
       onTapCitation: _openCitation,
@@ -183,7 +209,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
   }
 }
 
-/// Widget trình bày stateless cho màn AI Gia sư, phỏng theo `04-ai-tutor-chat.png`.
+/// Widget trình bày stateless cho màn AI Gia sư, tuân thủ `ui-ux-pro-max`.
 class TutorChatView extends StatelessWidget {
   const TutorChatView({
     super.key,
@@ -195,11 +221,15 @@ class TutorChatView extends StatelessWidget {
     required this.onFeedback,
     required this.onRetryLastFailed,
     this.scrollController,
+    this.showScrollToBottom = false,
+    this.onScrollToBottom,
   });
 
   final TutorChatUiState uiState;
   final TextEditingController inputController;
   final ScrollController? scrollController;
+  final bool showScrollToBottom;
+  final VoidCallback? onScrollToBottom;
   final ValueChanged<String> onSend;
   final VoidCallback onOpenDocumentPicker;
   final ValueChanged<CitationItem> onTapCitation;
@@ -212,37 +242,39 @@ class TutorChatView extends StatelessWidget {
     'Tạo 3 câu hỏi ôn tập từ bài này',
   ];
 
+  static const List<String> _followUpSuggestions = [
+    'Giải thích dễ hiểu hơn',
+    'Cho ví dụ thực tế',
+    'Tạo 3 câu hỏi ôn tập',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final semanticColors = SmartStudySemanticColors.of(context);
     final courseName = uiState.selectedCourse?.name ?? 'Chưa chọn môn';
-    final readyCount = uiState.activeReadyDocuments.length;
+    final activeDocs = uiState.activeReadyDocuments;
+    final isFilteredByDoc = uiState.selectedDocumentIds.isNotEmpty;
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
         backgroundColor: colorScheme.surface,
         surfaceTintColor: Colors.transparent,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, color: colorScheme.outlineVariant),
-        ),
         titleSpacing: 0,
         title: Row(
           children: [
             ExcludeSemantics(
               child: Container(
-                width: 38,
-                height: 38,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   color: colorScheme.primaryContainer,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.auto_awesome_rounded,
-                  size: 20,
+                  size: 19,
                   color: colorScheme.primary,
                 ),
               ),
@@ -262,16 +294,12 @@ class TutorChatView extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    readyCount > 0
-                        ? 'Môn: $courseName • $readyCount PDF'
-                        : 'Môn: $courseName',
+                    courseName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.labelSmall?.copyWith(
-                      color: readyCount > 0
-                          ? semanticColors.onSuccessContainer
-                          : colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
@@ -297,7 +325,50 @@ class TutorChatView extends StatelessWidget {
         top: false,
         child: Column(
           children: [
-            Expanded(child: _buildMessagesArea(context)),
+            _ActiveContextStrip(
+              documents: activeDocs,
+              isFilteredByDoc: isFilteredByDoc,
+              hasCourse: uiState.selectedCourse != null,
+              onTapChange: onOpenDocumentPicker,
+            ),
+            Expanded(
+              child: Stack(
+                children: [
+                  _buildMessagesArea(context),
+                  if (showScrollToBottom && onScrollToBottom != null)
+                    Positioned(
+                      right: AppSpacing.lg,
+                      bottom: AppSpacing.md,
+                      child: Semantics(
+                        button: true,
+                        label: 'Cuộn xuống tin nhắn mới nhất',
+                        child: Material(
+                          color: colorScheme.surface,
+                          elevation: 3,
+                          shadowColor:
+                              colorScheme.shadow.withValues(alpha: 0.18),
+                          shape: CircleBorder(
+                            side: BorderSide(color: colorScheme.outlineVariant),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            key: const ValueKey('chat_scroll_to_bottom_button'),
+                            onTap: onScrollToBottom,
+                            child: SizedBox(
+                              width: AppSpacing.minTouchTarget,
+                              height: AppSpacing.minTouchTarget,
+                              child: Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
             if (uiState.messages.isEmpty && !uiState.isLoadingHistory)
               _QuickSuggestionsBar(
                 suggestions: _suggestions,
@@ -306,7 +377,6 @@ class TutorChatView extends StatelessWidget {
             _ChatComposerBar(
               controller: inputController,
               isSending: uiState.isSending,
-              onOpenPicker: onOpenDocumentPicker,
               onSend: () => onSend(inputController.text),
             ),
           ],
@@ -337,7 +407,7 @@ class TutorChatView extends StatelessWidget {
             icon: Icons.auto_awesome_outlined,
             title: 'Bắt đầu hỏi AI theo giáo trình',
             description:
-                'Đặt câu hỏi bằng tiếng Việt hoặc tiếng Anh. AI sẽ tìm đoạn liên quan trong PDF READY và đính kèm trích dẫn trang gốc.',
+                'Đặt câu hỏi bằng tiếng Việt hoặc tiếng Anh. AI ưu tiên tìm trong PDF sẵn sàng và bổ sung giải thích dễ hiểu khi cần.',
             actionLabel: 'Chọn tài liệu PDF',
             onAction: onOpenDocumentPicker,
           ),
@@ -345,16 +415,24 @@ class TutorChatView extends StatelessWidget {
       );
     }
 
+    final showFollowUps =
+        uiState.messages.isNotEmpty &&
+        !uiState.messages.last.isUser &&
+        !uiState.isSending &&
+        uiState.errorMessage == null;
+
     final extraCount =
-        (uiState.isSending ? 1 : 0) + (uiState.errorMessage != null ? 1 : 0);
+        (uiState.isSending ? 1 : 0) +
+        (uiState.errorMessage != null ? 1 : 0) +
+        (showFollowUps ? 1 : 0);
 
     return ListView.builder(
       controller: scrollController,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
         AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.lg,
       ),
       itemCount: uiState.messages.length + extraCount,
       itemBuilder: (context, index) {
@@ -385,15 +463,151 @@ class TutorChatView extends StatelessWidget {
           );
         }
 
-        return Padding(
-          key: const ValueKey('chat_error_banner'),
-          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          child: _InlineErrorRetryCard(
-            message: uiState.errorMessage ?? 'Đã xảy ra lỗi.',
-            onRetry: onRetryLastFailed,
-          ),
+        if (uiState.errorMessage != null) {
+          return Padding(
+            key: const ValueKey('chat_error_banner'),
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: _InlineErrorRetryCard(
+              message: uiState.errorMessage ?? 'Đã xảy ra lỗi.',
+              onRetry: onRetryLastFailed,
+            ),
+          );
+        }
+
+        return _FollowUpChipsBar(
+          key: const ValueKey('chat_followup_chips'),
+          suggestions: _followUpSuggestions,
+          onTap: onSend,
         );
       },
+    );
+  }
+}
+
+class _ActiveContextStrip extends StatelessWidget {
+  const _ActiveContextStrip({
+    required this.documents,
+    required this.isFilteredByDoc,
+    required this.hasCourse,
+    required this.onTapChange,
+  });
+
+  final List<SelectableDocument> documents;
+  final bool isFilteredByDoc;
+  final bool hasCourse;
+  final VoidCallback onTapChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final semanticColors = SmartStudySemanticColors.of(context);
+
+    final hasDocs = documents.isNotEmpty;
+    final statusIcon = hasDocs
+        ? Icons.description_outlined
+        : Icons.lightbulb_outline_rounded;
+    final statusColor = hasDocs
+        ? semanticColors.onSuccessContainer
+        : colorScheme.onSurfaceVariant;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        border: Border(
+          bottom: BorderSide(color: colorScheme.outlineVariant),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(left: AppSpacing.lg),
+              child: Row(
+                children: [
+                  ExcludeSemantics(
+                    child: Icon(statusIcon, size: 15, color: statusColor),
+                  ),
+                  const SizedBox(width: 6),
+                  if (!hasCourse)
+                    Text(
+                      'Chưa chọn môn học',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    )
+                  else if (!hasDocs)
+                    Text(
+                      'Chưa có PDF sẵn sàng • dùng kiến thức AI',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    )
+                  else if (!isFilteredByDoc)
+                    Text(
+                      'Ngữ cảnh: Toàn bộ môn (${documents.length} PDF)',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    )
+                  else
+                    for (var i = 0; i < documents.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      Semantics(
+                        label: 'Đang dùng tài liệu ${documents[i].filename}',
+                        child: Container(
+                          constraints: const BoxConstraints(maxWidth: 168),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          child: Text(
+                            documents[i].filename,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                ],
+              ),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('chat_context_change_chip'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(
+                AppSpacing.minTouchTarget,
+                AppSpacing.minTouchTarget,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            onPressed: onTapChange,
+            child: const Text('Đổi'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -497,6 +711,7 @@ class _AssistantMessageCardState extends State<_AssistantMessageCard> {
     final semanticColors = SmartStudySemanticColors.of(context);
     final message = widget.message;
     final citations = message.citations ?? const <CitationItem>[];
+    final hasCitations = citations.isNotEmpty;
     final hasOverflowCitations = citations.length > _initialVisibleCitations;
     final visibleCount = _citationsExpanded || !hasOverflowCitations
         ? citations.length
@@ -510,18 +725,17 @@ class _AssistantMessageCardState extends State<_AssistantMessageCard> {
         side: BorderSide(color: colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header gọn bên trong thẻ để mở tối đa chiều rộng đọc trên màn 360dp
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.xs,
-              AppSpacing.xs,
-              AppSpacing.xs,
-            ),
-            child: Row(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.xs,
+          AppSpacing.xs,
+          AppSpacing.sm,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
                 ExcludeSemantics(
                   child: Container(
@@ -542,37 +756,35 @@ class _AssistantMessageCardState extends State<_AssistantMessageCard> {
                 Expanded(
                   child: Wrap(
                     spacing: AppSpacing.sm,
-                    runSpacing: 4,
+                    runSpacing: AppSpacing.xs,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         'AI Gia sư',
                         maxLines: 1,
+                        softWrap: false,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: colorScheme.onSurface,
                         ),
                       ),
-                      if (citations.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Text(
-                            '${citations.length} nguồn',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onPrimaryContainer,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                      if (hasCitations)
+                        _SourceModeBadge(
+                          key: ValueKey('src_pdf_${message.id}'),
+                          icon: Icons.menu_book_rounded,
+                          label: '${citations.length} nguồn PDF',
+                          backgroundColor: colorScheme.primaryContainer,
+                          foregroundColor: colorScheme.onPrimaryContainer,
+                        )
+                      else if (!widget.isFallback)
+                        _SourceModeBadge(
+                          key: ValueKey('src_ai_${message.id}'),
+                          icon: Icons.lightbulb_outline_rounded,
+                          label: 'Kiến thức chung AI',
+                          backgroundColor: semanticColors.accentPurpleContainer,
+                          foregroundColor:
+                              semanticColors.onAccentPurpleContainer,
                         ),
                     ],
                   ),
@@ -595,184 +807,217 @@ class _AssistantMessageCardState extends State<_AssistantMessageCard> {
                 ),
               ],
             ),
-          ),
-          Divider(
-            height: 1,
-            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.md,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (widget.isFallback) ...[
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: semanticColors.warningContainer,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                    ),
-                    child: Row(
-                      children: [
-                        ExcludeSemantics(
-                          child: Icon(
-                            Icons.warning_amber_rounded,
-                            size: AppIconSize.sm,
-                            color: semanticColors.onWarningContainer,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            'Chế độ dự phòng: giữ lại đoạn trích tìm được.',
-                            style: textTheme.labelSmall?.copyWith(
+            Padding(
+              padding: const EdgeInsets.only(
+                top: AppSpacing.xs,
+                right: AppSpacing.md,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.isFallback) ...[
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: semanticColors.warningContainer,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                      child: Row(
+                        children: [
+                          ExcludeSemantics(
+                            child: Icon(
+                              Icons.warning_amber_rounded,
+                              size: AppIconSize.sm,
                               color: semanticColors.onWarningContainer,
-                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              'Chế độ dự phòng: giữ lại đoạn trích tìm được.',
+                              style: textTheme.labelSmall?.copyWith(
+                                color: semanticColors.onWarningContainer,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-                AiMarkdownBody(content: message.content),
-                if (citations.isNotEmpty) ...[
-                  Divider(
-                    height: 24,
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.7),
-                  ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  AiMarkdownBody(content: message.content),
+                  if (hasCitations) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: Icon(
+                                  Icons.menu_book_rounded,
+                                  size: 15,
+                                  color: colorScheme.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Nguồn trích dẫn (${citations.length})',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          for (var i = 0; i < visibleCount; i++) ...[
+                            if (i > 0) const SizedBox(height: AppSpacing.sm),
+                            CitationChip(
+                              key: ValueKey(
+                                'cit_${message.id}_${citations[i].chunkId}',
+                              ),
+                              citation: citations[i],
+                              showDirectSourceSubtitle: i == 0,
+                              onTap: () => widget.onTapCitation(citations[i]),
+                            ),
+                          ],
+                          if (hasOverflowCitations) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                key: ValueKey('cit_toggle_${message.id}'),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(
+                                    AppSpacing.minTouchTarget,
+                                    AppSpacing.minTouchTarget,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  setState(
+                                    () => _citationsExpanded =
+                                        !_citationsExpanded,
+                                  );
+                                },
+                                icon: Icon(
+                                  _citationsExpanded
+                                      ? Icons.expand_less_rounded
+                                      : Icons.expand_more_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  _citationsExpanded
+                                      ? 'Thu gọn nguồn'
+                                      : 'Xem thêm ${citations.length - _initialVisibleCitations} nguồn khác',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.sm),
                   Row(
                     children: [
-                      ExcludeSemantics(
-                        child: Icon(
-                          Icons.menu_book_rounded,
-                          size: 15,
-                          color: colorScheme.primary,
-                        ),
+                      _FeedbackIconButton(
+                        buttonKey: ValueKey('fb_up_${message.id}'),
+                        tooltip: 'Câu trả lời hữu ích',
+                        isSelected:
+                            message.feedback == ChatFeedbackType.helpful,
+                        selectedColor: colorScheme.primary,
+                        selectedContainerColor: colorScheme.primaryContainer,
+                        icon: message.feedback == ChatFeedbackType.helpful
+                            ? Icons.thumb_up_rounded
+                            : Icons.thumb_up_outlined,
+                        onPressed: widget.isFeedbackPending
+                            ? null
+                            : () =>
+                                widget.onFeedback(ChatFeedbackType.helpful),
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Nguồn trích dẫn (${citations.length})',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                      const SizedBox(width: AppSpacing.xs),
+                      _FeedbackIconButton(
+                        buttonKey: ValueKey('fb_down_${message.id}'),
+                        tooltip: 'Câu trả lời chưa hữu ích',
+                        isSelected:
+                            message.feedback == ChatFeedbackType.unhelpful,
+                        selectedColor: semanticColors.onErrorContainer,
+                        selectedContainerColor: semanticColors.errorContainer,
+                        icon: message.feedback == ChatFeedbackType.unhelpful
+                            ? Icons.thumb_down_rounded
+                            : Icons.thumb_down_outlined,
+                        onPressed: widget.isFeedbackPending
+                            ? null
+                            : () =>
+                                widget.onFeedback(ChatFeedbackType.unhelpful),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  for (var i = 0; i < visibleCount; i++) ...[
-                    if (i > 0) const SizedBox(height: AppSpacing.sm),
-                    CitationChip(
-                      key: ValueKey('cit_${message.id}_${citations[i].chunkId}'),
-                      citation: citations[i],
-                      showDirectSourceSubtitle: i == 0,
-                      onTap: () => widget.onTapCitation(citations[i]),
-                    ),
-                  ],
-                  if (hasOverflowCitations) ...[
-                    const SizedBox(height: AppSpacing.xs),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        key: ValueKey('cit_toggle_${message.id}'),
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(48, AppSpacing.minTouchTarget),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                          ),
-                        ),
-                        onPressed: () {
-                          setState(
-                            () => _citationsExpanded = !_citationsExpanded,
-                          );
-                        },
-                        icon: Icon(
-                          _citationsExpanded
-                              ? Icons.expand_less_rounded
-                              : Icons.expand_more_rounded,
-                          size: 18,
-                        ),
-                        label: Text(
-                          _citationsExpanded
-                              ? 'Thu gọn nguồn'
-                              : 'Xem thêm ${citations.length - _initialVisibleCitations} nguồn khác',
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
-                Divider(
-                  height: 20,
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                ),
-                Row(
-                  children: [
-                    _FeedbackIconButton(
-                      buttonKey: ValueKey('fb_up_${message.id}'),
-                      tooltip: 'Câu trả lời hữu ích',
-                      isSelected: message.feedback == ChatFeedbackType.helpful,
-                      selectedColor: colorScheme.primary,
-                      selectedContainerColor: colorScheme.primaryContainer,
-                      icon: message.feedback == ChatFeedbackType.helpful
-                          ? Icons.thumb_up_rounded
-                          : Icons.thumb_up_outlined,
-                      onPressed: widget.isFeedbackPending
-                          ? null
-                          : () => widget.onFeedback(ChatFeedbackType.helpful),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    _FeedbackIconButton(
-                      buttonKey: ValueKey('fb_down_${message.id}'),
-                      tooltip: 'Câu trả lời chưa hữu ích',
-                      isSelected:
-                          message.feedback == ChatFeedbackType.unhelpful,
-                      selectedColor: semanticColors.onErrorContainer,
-                      selectedContainerColor: semanticColors.errorContainer,
-                      icon: message.feedback == ChatFeedbackType.unhelpful
-                          ? Icons.thumb_down_rounded
-                          : Icons.thumb_down_outlined,
-                      onPressed: widget.isFeedbackPending
-                          ? null
-                          : () => widget.onFeedback(ChatFeedbackType.unhelpful),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ExcludeSemantics(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 1, right: 6),
-                        child: Icon(
-                          Icons.info_outline_rounded,
-                          size: 14,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        'Câu trả lời AI chỉ mang tính tham khảo — hãy bấm vào nguồn để đối chiếu trang gốc.',
-                        style: textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SourceModeBadge extends StatelessWidget {
+  const _SourceModeBadge({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.backgroundColor,
+    required this.foregroundColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color backgroundColor;
+  final Color foregroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: Icon(icon, size: 12, color: foregroundColor),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.labelSmall?.copyWith(
+                color: foregroundColor,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -820,35 +1065,53 @@ class _FeedbackIconButton extends StatelessWidget {
       onPressed: onPressed,
       icon: Icon(
         icon,
-        size: 20,
+        size: 19,
         color: isSelected ? selectedColor : colorScheme.onSurfaceVariant,
       ),
     );
   }
 }
 
-class _ThinkingBubble extends StatelessWidget {
+class _ThinkingBubble extends StatefulWidget {
   const _ThinkingBubble();
+
+  @override
+  State<_ThinkingBubble> createState() => _ThinkingBubbleState();
+}
+
+class _ThinkingBubbleState extends State<_ThinkingBubble> {
+  static const List<String> _stages = [
+    'Đang tìm đoạn liên quan trong giáo trình...',
+    'Đang đối chiếu trang gốc...',
+    'Đang soạn câu trả lời...',
+  ];
+
+  Timer? _stageTimer;
+  int _stageIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _stageTimer = Timer.periodic(const Duration(milliseconds: 1800), (_) {
+      if (!mounted) return;
+      if (_stageIndex < _stages.length - 1) {
+        setState(() => _stageIndex += 1);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _stageTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final barColor = colorScheme.surfaceContainerHighest;
-
-    Widget bar({double widthFactor = 1.0}) {
-      return FractionallySizedBox(
-        alignment: Alignment.centerLeft,
-        widthFactor: widthFactor,
-        child: Container(
-          height: 12,
-          decoration: BoxDecoration(
-            color: barColor,
-            borderRadius: BorderRadius.circular(6),
-          ),
-        ),
-      );
-    }
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final labelText = _stages[_stageIndex];
 
     return Material(
       color: colorScheme.surface,
@@ -864,29 +1127,66 @@ class _ThinkingBubble extends StatelessWidget {
           children: [
             Row(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2.2),
+                  child: reduceMotion
+                      ? Icon(
+                          Icons.hourglass_top_rounded,
+                          size: 16,
+                          color: colorScheme.primary,
+                        )
+                      : const CircularProgressIndicator(strokeWidth: 2.2),
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
-                  child: Text(
-                    'Đang truy xuất Hybrid RAG & tổng hợp câu trả lời...',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: reduceMotion
+                        ? Text(
+                            labelText,
+                            style: textTheme.labelLarge?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          )
+                        : AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            layoutBuilder: (currentChild, previousChildren) =>
+                                Stack(
+                              alignment: Alignment.centerLeft,
+                              children: [
+                                ...previousChildren,
+                                if (currentChild != null) currentChild,
+                              ],
+                            ),
+                            child: Text(
+                              labelText,
+                              key: ValueKey(_stageIndex),
+                              style: textTheme.labelLarge?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            bar(widthFactor: 1.0),
+            const LoadingSkeleton(height: 12, borderRadius: 6),
             const SizedBox(height: AppSpacing.sm),
-            bar(widthFactor: 0.85),
+            const FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: 0.85,
+              child: LoadingSkeleton(height: 12, borderRadius: 6),
+            ),
             const SizedBox(height: AppSpacing.sm),
-            bar(widthFactor: 0.6),
+            const FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: 0.6,
+              child: LoadingSkeleton(height: 12, borderRadius: 6),
+            ),
           ],
         ),
       ),
@@ -919,7 +1219,7 @@ class _InlineErrorRetryCard extends StatelessWidget {
           children: [
             Text(
               message,
-              style: textTheme.bodySmall?.copyWith(
+              style: textTheme.bodyMedium?.copyWith(
                 color: semanticColors.onErrorContainer,
                 fontWeight: FontWeight.w600,
               ),
@@ -990,87 +1290,142 @@ class _QuickSuggestionsBar extends StatelessWidget {
   }
 }
 
+class _FollowUpChipsBar extends StatelessWidget {
+  const _FollowUpChipsBar({
+    super.key,
+    required this.suggestions,
+    required this.onTap,
+  });
+
+  final List<String> suggestions;
+  final ValueChanged<String> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: AppSpacing.minTouchTarget,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: suggestions.length,
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+        itemBuilder: (context, index) {
+          final text = suggestions[index];
+          return ActionChip(
+            avatar: const ExcludeSemantics(
+              child: Icon(Icons.subdirectory_arrow_right_rounded, size: 16),
+            ),
+            label: Text(text, maxLines: 1, softWrap: false),
+            onPressed: () => onTap(text),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _ChatComposerBar extends StatelessWidget {
   const _ChatComposerBar({
     required this.controller,
     required this.isSending,
-    required this.onOpenPicker,
     required this.onSend,
   });
 
   final TextEditingController controller;
   final bool isSending;
-  final VoidCallback onOpenPicker;
   final VoidCallback onSend;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Container(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.sm,
-        AppSpacing.sm,
+        AppSpacing.md,
         AppSpacing.sm,
         AppSpacing.md,
+        AppSpacing.xs,
       ),
       decoration: BoxDecoration(
         color: colorScheme.surface,
         border: Border(top: BorderSide(color: colorScheme.outlineVariant)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            tooltip: 'Đính kèm / đổi tài liệu PDF',
-            constraints: const BoxConstraints(
-              minWidth: AppSpacing.minTouchTarget,
-              minHeight: AppSpacing.minTouchTarget,
-            ),
-            onPressed: onOpenPicker,
-            icon: Icon(
-              Icons.attach_file_rounded,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Expanded(
-            child: TextField(
-              key: const ValueKey('chat_input_field'),
-              controller: controller,
-              minLines: 1,
-              maxLines: 4,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => onSend(),
-              decoration: InputDecoration(
-                hintText: 'Nhập câu hỏi của bạn...',
-                filled: true,
-                fillColor: colorScheme.surfaceContainerLowest,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: AppSpacing.md,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.xl),
-                  borderSide: BorderSide(color: colorScheme.outlineVariant),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.xl),
-                  borderSide: BorderSide(color: colorScheme.outlineVariant),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('chat_input_field'),
+                  controller: controller,
+                  minLines: 1,
+                  maxLines: 4,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) {
+                    if (!isSending && controller.text.trim().isNotEmpty) {
+                      onSend();
+                    }
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Nhập câu hỏi của bạn...',
+                    filled: true,
+                    fillColor: colorScheme.surfaceContainerLowest,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.md,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.xl),
+                      borderSide: BorderSide(color: colorScheme.outlineVariant),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.xl),
+                      borderSide: BorderSide(color: colorScheme.outlineVariant),
+                    ),
+                  ),
                 ),
               ),
+              const SizedBox(width: AppSpacing.sm),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: controller,
+                builder: (context, value, _) {
+                  final canSend = !isSending && value.text.trim().isNotEmpty;
+                  return SizedBox(
+                    width: AppSpacing.minTouchTarget,
+                    height: AppSpacing.minTouchTarget,
+                    child: IconButton.filled(
+                      key: const ValueKey('chat_send_button'),
+                      tooltip: isSending ? 'Đang gửi câu hỏi' : 'Gửi câu hỏi',
+                      onPressed: canSend ? onSend : null,
+                      icon: isSending
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            )
+                          : const Icon(Icons.send_rounded, size: 20),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'AI có thể nhầm lẫn — hãy đối chiếu nguồn PDF khi có trích dẫn.',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.labelSmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+              fontSize: 11,
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          SizedBox(
-            width: AppSpacing.minTouchTarget,
-            height: AppSpacing.minTouchTarget,
-            child: IconButton.filled(
-              key: const ValueKey('chat_send_button'),
-              tooltip: 'Gửi câu hỏi',
-              onPressed: isSending ? null : onSend,
-              icon: const Icon(Icons.send_rounded, size: 20),
-            ),
-          ),
+          const SizedBox(height: 2),
         ],
       ),
     );

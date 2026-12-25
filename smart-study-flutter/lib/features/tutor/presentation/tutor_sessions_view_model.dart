@@ -22,6 +22,7 @@ class TutorSessionsUiState {
     this.courses = const [],
     this.documents = const [],
     this.selectedCourseFilterId,
+    this.searchQuery = '',
     this.isLoading = false,
     this.isRefreshing = false,
     this.errorMessage,
@@ -33,17 +34,30 @@ class TutorSessionsUiState {
   final List<SelectableCourse> courses;
   final List<SelectableDocument> documents;
   final String? selectedCourseFilterId;
+  final String searchQuery;
   final bool isLoading;
   final bool isRefreshing;
   final String? errorMessage;
   final bool isOfflineCacheShown;
   final Set<String> reindexingDocumentIds;
 
+  bool get hasActiveFilters =>
+      selectedCourseFilterId != null || searchQuery.trim().isNotEmpty;
+
   List<ChatSessionModel> get filteredSessions {
-    if (selectedCourseFilterId == null) return sessions;
-    return sessions
-        .where((s) => s.courseId == selectedCourseFilterId)
-        .toList(growable: false);
+    final query = searchQuery.trim().toLowerCase();
+    return sessions.where((s) {
+      if (selectedCourseFilterId != null &&
+          s.courseId != selectedCourseFilterId) {
+        return false;
+      }
+      if (query.isEmpty) return true;
+      final matchesTitle = s.title.toLowerCase().contains(query);
+      final matchesCourse = courseNameFor(s.courseId)
+          .toLowerCase()
+          .contains(query);
+      return matchesTitle || matchesCourse;
+    }).toList(growable: false);
   }
 
   String courseNameFor(String? courseId) {
@@ -60,6 +74,7 @@ class TutorSessionsUiState {
     List<SelectableDocument>? documents,
     String? selectedCourseFilterId,
     bool clearCourseFilter = false,
+    String? searchQuery,
     bool? isLoading,
     bool? isRefreshing,
     String? errorMessage,
@@ -74,6 +89,7 @@ class TutorSessionsUiState {
       selectedCourseFilterId: clearCourseFilter
           ? null
           : (selectedCourseFilterId ?? this.selectedCourseFilterId),
+      searchQuery: searchQuery ?? this.searchQuery,
       isLoading: isLoading ?? this.isLoading,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -157,6 +173,15 @@ class TutorSessionsViewModel extends ChangeNotifier {
     } else {
       _update(_state.copyWith(selectedCourseFilterId: courseId));
     }
+  }
+
+  void setSearchQuery(String query) {
+    if (_state.searchQuery == query) return;
+    _update(_state.copyWith(searchQuery: query));
+  }
+
+  void clearFilters() {
+    _update(_state.copyWith(clearCourseFilter: true, searchQuery: ''));
   }
 
   Future<void> load({bool isRefresh = false}) async {

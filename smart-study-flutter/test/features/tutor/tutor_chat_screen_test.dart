@@ -146,4 +146,165 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'TutorChatView shows source badges, context strip, smart send, follow-ups, scroll-to-bottom',
+    (tester) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      String? sentText;
+      var scrolledDown = false;
+      var openedPicker = false;
+
+      final state = TutorChatUiState(
+        sessionId: 'sess-2',
+        courses: const [
+          SelectableCourse(id: 'c1', name: 'Cấu trúc dữ liệu', documentCount: 2),
+        ],
+        documents: const [
+          SelectableDocument(
+            id: 'd1',
+            courseId: 'c1',
+            filename: 'Giao_trinh_CTDL_Chuong_1.pdf',
+            status: AiDocumentStatus.ready,
+            pageCount: 40,
+          ),
+          SelectableDocument(
+            id: 'd2',
+            courseId: 'c1',
+            filename: 'Slide_Tree.pdf',
+            status: AiDocumentStatus.ready,
+            pageCount: 20,
+          ),
+        ],
+        selectedCourseId: 'c1',
+        selectedDocumentIds: const ['d1'],
+        messages: [
+          ChatMessageModel(
+            id: 'u1',
+            sessionId: 'sess-2',
+            role: 'user',
+            content: 'Quicksort là gì?',
+            createdAt: DateTime.utc(2026, 12, 25),
+          ),
+          ChatMessageModel(
+            id: 'a1',
+            sessionId: 'sess-2',
+            role: 'assistant',
+            content: 'Quicksort là thuật toán sắp xếp chia để trị.',
+            citations: const [],
+            createdAt: DateTime.utc(2026, 12, 25, 0, 0, 1),
+          ),
+        ],
+      );
+
+      await pumpThemedWidget(
+        tester,
+        TutorChatView(
+          uiState: state,
+          inputController: controller,
+          showScrollToBottom: true,
+          onScrollToBottom: () => scrolledDown = true,
+          onSend: (text) => sentText = text,
+          onOpenDocumentPicker: () => openedPicker = true,
+          onTapCitation: (_) {},
+          onFeedback: (_, __) {},
+          onRetryLastFailed: () {},
+        ),
+        brightness: Brightness.light,
+        surfaceSize: const Size(360, 800),
+        textScale: 1.3,
+        wrapInScaffold: false,
+      );
+
+      // Source badge for general AI knowledge when citations empty
+      expect(find.byKey(const ValueKey('src_ai_a1')), findsOneWidget);
+      expect(find.text('Kiến thức chung AI'), findsOneWidget);
+
+      // Context strip shows selected filename and working Change button
+      expect(find.text('Giao_trinh_CTDL_Chuong_1.pdf'), findsOneWidget);
+      final changeBtn = find.byKey(const ValueKey('chat_context_change_chip'));
+      expectMinTouchTarget(tester, changeBtn);
+      await tester.tap(changeBtn);
+      await tester.pumpAndSettle();
+      expect(openedPicker, isTrue);
+
+      // Send button is disabled when input is empty, enabled when text entered
+      final sendBtnFinder = find.byKey(const ValueKey('chat_send_button'));
+      expect(tester.widget<IconButton>(sendBtnFinder).onPressed, isNull);
+      await tester.enterText(
+        find.byKey(const ValueKey('chat_input_field')),
+        'Độ phức tạp trung bình?',
+      );
+      await tester.pump();
+      expect(tester.widget<IconButton>(sendBtnFinder).onPressed, isNotNull);
+
+      // Scroll-to-bottom button works
+      final scrollBtn = find.byKey(const ValueKey('chat_scroll_to_bottom_button'));
+      expect(scrollBtn, findsOneWidget);
+      expectMinTouchTarget(tester, scrollBtn);
+      await tester.tap(scrollBtn);
+      await tester.pumpAndSettle();
+      expect(scrolledDown, isTrue);
+
+      // Follow-up chips appear after last assistant message
+      expect(find.byKey(const ValueKey('chat_followup_chips')), findsOneWidget);
+      await tester.tap(find.text('Giải thích dễ hiểu hơn'));
+      await tester.pumpAndSettle();
+      expect(sentText, 'Giải thích dễ hiểu hơn');
+    },
+  );
+
+  testWidgets('ThinkingBubble cycles through friendly stages', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+
+    final state = TutorChatUiState(
+      courses: const [
+        SelectableCourse(id: 'c1', name: 'CTDL', documentCount: 1),
+      ],
+      selectedCourseId: 'c1',
+      isSending: true,
+      messages: [
+        ChatMessageModel(
+          id: 'u1',
+          sessionId: 'sess-3',
+          role: 'user',
+          content: 'Hỏi thử',
+          createdAt: DateTime.utc(2026, 12, 25),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSmartStudyTestTheme(Brightness.dark),
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(360, 800),
+            disableAnimations: true,
+          ),
+          child: TutorChatView(
+            uiState: state,
+            inputController: controller,
+            onSend: (_) {},
+            onOpenDocumentPicker: () {},
+            onTapCitation: (_) {},
+            onFeedback: (_, __) {},
+            onRetryLastFailed: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.text('Đang tìm đoạn liên quan trong giáo trình...'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(milliseconds: 1900));
+    expect(find.text('Đang đối chiếu trang gốc...'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1900));
+    expect(find.text('Đang soạn câu trả lời...'), findsOneWidget);
+  });
 }
