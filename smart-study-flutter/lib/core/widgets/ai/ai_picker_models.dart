@@ -45,12 +45,14 @@ class SelectableCourse {
     required this.name,
     this.description,
     this.documentCount = 0,
+    this.colorHex,
   });
 
   final String id;
   final String name;
   final String? description;
   final int documentCount;
+  final String? colorHex;
 
   @override
   bool operator ==(Object other) =>
@@ -59,10 +61,12 @@ class SelectableCourse {
           id == other.id &&
           name == other.name &&
           description == other.description &&
-          documentCount == other.documentCount;
+          documentCount == other.documentCount &&
+          colorHex == other.colorHex;
 
   @override
-  int get hashCode => Object.hash(id, name, description, documentCount);
+  int get hashCode =>
+      Object.hash(id, name, description, documentCount, colorHex);
 }
 
 /// Dữ liệu tài liệu rút gọn dùng cho [CourseDocumentPickerSheet].

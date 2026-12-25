@@ -651,6 +651,78 @@ def test_bm25_index_single_load_and_rerank_candidate_cap(
     assert seen_pool_sizes[0] <= 3
 
 
+def test_chat_session_preview_rename_delete_and_isolation(client: TestClient):
+    headers_a = _register_and_auth(client, "tv4_sess_a@example.com", "Sess A")
+    headers_b = _register_and_auth(client, "tv4_sess_b@example.com", "Sess B")
+
+    course_a = client.post(
+        "/api/v1/courses", headers=headers_a, json={"name": "Software Design"}
+    ).json()["id"]
+    _upload_ready_pdf(
+        client,
+        headers_a,
+        course_a,
+        "Patterns.pdf",
+        ["Observer pattern defines a one-to-many dependency between objects."],
+    )
+
+    chat_res = client.post(
+        "/api/v1/chat",
+        headers=headers_a,
+        json={"course_id": course_a, "question": "Observer pattern"},
+    )
+    assert chat_res.status_code == 200
+    session_id = chat_res.json()["session_id"]
+
+    # 1. GET /chat/sessions returns message_count >= 2 & cleaned last_message_preview
+    listed = client.get("/api/v1/chat/sessions", headers=headers_a)
+    assert listed.status_code == 200
+    sessions = listed.json()
+    assert len(sessions) == 1
+    assert sessions[0]["id"] == session_id
+    assert sessions[0]["message_count"] >= 2
+    assert sessions[0]["last_message_preview"]
+
+    # 2. Rename requires ownership (404 for user B, 200 for user A)
+    assert (
+        client.patch(
+            f"/api/v1/chat/sessions/{session_id}",
+            headers=headers_b,
+            json={"title": "Hacked Title"},
+        ).status_code
+        == 404
+    )
+    renamed = client.patch(
+        f"/api/v1/chat/sessions/{session_id}",
+        headers=headers_a,
+        json={"title": "  Ôn tập Observer Pattern  "},
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["title"] == "Ôn tập Observer Pattern"
+    assert renamed.json()["message_count"] >= 2
+
+    # 3. Delete requires ownership (404 for user B, 204 for user A)
+    assert (
+        client.delete(
+            f"/api/v1/chat/sessions/{session_id}",
+            headers=headers_b,
+        ).status_code
+        == 404
+    )
+    deleted = client.delete(
+        f"/api/v1/chat/sessions/{session_id}",
+        headers=headers_a,
+    )
+    assert deleted.status_code == 204
+    assert (
+        client.get(
+            f"/api/v1/chat/sessions/{session_id}/messages",
+            headers=headers_a,
+        ).status_code
+        == 404
+    )
+
+
 def test_empty_chunks_fall_back_to_general_knowledge_prompt(client: TestClient):
     from app.services.rag import rag_service as rag_module
     from app.services.rag.llm_client import LLMError

@@ -198,6 +198,9 @@ class ChatSessionModel {
     required this.id,
     this.courseId,
     required this.title,
+    this.lastMessagePreview,
+    this.messageCount = 0,
+    this.isPinned = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -205,6 +208,9 @@ class ChatSessionModel {
   final String id;
   final String? courseId;
   final String title;
+  final String? lastMessagePreview;
+  final int messageCount;
+  final bool isPinned;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -213,6 +219,9 @@ class ChatSessionModel {
       id: json['id'] as String,
       courseId: json['course_id'] as String?,
       title: json['title'] as String,
+      lastMessagePreview: json['last_message_preview'] as String?,
+      messageCount: (json['message_count'] as num?)?.toInt() ?? 0,
+      isPinned: json['is_pinned'] as bool? ?? false,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -223,6 +232,10 @@ class ChatSessionModel {
       'id': id,
       'course_id': courseId,
       'title': title,
+      if (lastMessagePreview != null)
+        'last_message_preview': lastMessagePreview,
+      'message_count': messageCount,
+      if (isPinned) 'is_pinned': isPinned,
       'created_at': createdAt.toUtc().toIso8601String(),
       'updated_at': updatedAt.toUtc().toIso8601String(),
     };
@@ -232,6 +245,9 @@ class ChatSessionModel {
     String? id,
     String? courseId,
     String? title,
+    String? lastMessagePreview,
+    int? messageCount,
+    bool? isPinned,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -239,6 +255,9 @@ class ChatSessionModel {
       id: id ?? this.id,
       courseId: courseId ?? this.courseId,
       title: title ?? this.title,
+      lastMessagePreview: lastMessagePreview ?? this.lastMessagePreview,
+      messageCount: messageCount ?? this.messageCount,
+      isPinned: isPinned ?? this.isPinned,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -252,12 +271,24 @@ class ChatSessionModel {
             id == other.id &&
             courseId == other.courseId &&
             title == other.title &&
+            lastMessagePreview == other.lastMessagePreview &&
+            messageCount == other.messageCount &&
+            isPinned == other.isPinned &&
             createdAt == other.createdAt &&
             updatedAt == other.updatedAt;
   }
 
   @override
-  int get hashCode => Object.hash(id, courseId, title, createdAt, updatedAt);
+  int get hashCode => Object.hash(
+    id,
+    courseId,
+    title,
+    lastMessagePreview,
+    messageCount,
+    isPinned,
+    createdAt,
+    updatedAt,
+  );
 }
 
 /// Tin nhắn trong phiên từ `GET /api/v1/chat/sessions/{id}/messages`.

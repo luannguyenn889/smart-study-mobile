@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -12,6 +15,7 @@ from app.schemas.chat import (
     ChatRequest,
     ChatResponse,
     ChatSessionResponse,
+    ChatSessionUpdateRequest,
     RAGConfigResponse,
 )
 from app.services.documents.embedder import SUPPORTED_EMBEDDING_PROVIDERS
@@ -62,6 +66,64 @@ async def chat(
     )
 
 
+_MD_STRIP_RE = re.compile(r"[#*`>_~]+")
+
+
+def _clean_preview(text: str | None, limit: int = 120) -> str | None:
+    if not text:
+        return None
+    cleaned = _MD_STRIP_RE.sub("", text)
+    cleaned = " ".join(cleaned.split()).strip()
+    if not cleaned:
+        return None
+    if len(cleaned) > limit:
+        return cleaned[:limit].rstrip() + "..."
+    return cleaned
+
+
+def _enrich_sessions(
+    db: Session,
+    sessions: list[ChatSession],
+) -> list[ChatSessionResponse]:
+    if not sessions:
+        return []
+    session_ids = [s.id for s in sessions]
+
+    counts_map: dict[str, int] = {
+        sid: int(cnt)
+        for sid, cnt in (
+            db.query(ChatMessage.session_id, func.count(ChatMessage.id))
+            .filter(ChatMessage.session_id.in_(session_ids))
+            .group_by(ChatMessage.session_id)
+            .all()
+        )
+    }
+
+    messages = (
+        db.query(ChatMessage.session_id, ChatMessage.content)
+        .filter(ChatMessage.session_id.in_(session_ids))
+        .order_by(ChatMessage.created_at.desc())
+        .all()
+    )
+    latest_map: dict[str, str | None] = {}
+    for sid, content in messages:
+        if sid not in latest_map:
+            latest_map[sid] = _clean_preview(content)
+
+    return [
+        ChatSessionResponse(
+            id=s.id,
+            course_id=s.course_id,
+            title=s.title,
+            last_message_preview=latest_map.get(s.id),
+            message_count=counts_map.get(s.id, 0),
+            created_at=s.created_at,
+            updated_at=s.updated_at,
+        )
+        for s in sessions
+    ]
+
+
 @router.get("/sessions", response_model=list[ChatSessionResponse])
 def list_sessions(
     course_id: str | None = Query(default=None),
@@ -71,7 +133,58 @@ def list_sessions(
     q = db.query(ChatSession).filter(ChatSession.user_id == current_user.id)
     if course_id:
         q = q.filter(ChatSession.course_id == course_id)
-    return q.order_by(ChatSession.updated_at.desc()).all()
+    sessions = q.order_by(ChatSession.updated_at.desc()).all()
+    return _enrich_sessions(db, sessions)
+
+
+@router.patch("/sessions/{session_id}", response_model=ChatSessionResponse)
+def rename_session(
+    session_id: str,
+    payload: ChatSessionUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    session = (
+        db.query(ChatSession)
+        .filter(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+        .first()
+    )
+    if not session:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Chat session not found",
+        )
+    cleaned_title = " ".join(payload.title.strip().split())
+    if not cleaned_title:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Session title cannot be blank",
+        )
+    session.title = cleaned_title[:255]
+    db.commit()
+    db.refresh(session)
+    return _enrich_sessions(db, [session])[0]
+
+
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_session(
+    session_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    session = (
+        db.query(ChatSession)
+        .filter(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+        .first()
+    )
+    if not session:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Chat session not found",
+        )
+    db.delete(session)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/sessions/{session_id}/messages", response_model=list[ChatMessageResponse])

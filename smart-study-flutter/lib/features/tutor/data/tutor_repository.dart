@@ -28,6 +28,13 @@ abstract interface class TutorRepository {
     required ChatFeedbackType feedback,
   });
 
+  Future<ChatSessionModel> renameSession({
+    required String sessionId,
+    required String title,
+  });
+
+  Future<void> deleteSession(String sessionId);
+
   Future<void> reindexDocument(
     String documentId, {
     String? embeddingProvider,

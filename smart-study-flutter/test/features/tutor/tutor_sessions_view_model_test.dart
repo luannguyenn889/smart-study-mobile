@@ -11,10 +11,12 @@ import 'package:smart_study_flutter/features/tutor/presentation/tutor_sessions_v
 
 class _InMemoryChatSessionCache implements ChatSessionCache {
   final Map<String, List<ChatSessionModel>> store = {};
+  final Map<String, Set<String>> pinnedStore = {};
 
   @override
   Future<void> clearUserData(String userId) async {
     store.remove(userId);
+    pinnedStore.remove(userId);
   }
 
   @override
@@ -22,8 +24,12 @@ class _InMemoryChatSessionCache implements ChatSessionCache {
     String userId, {
     String? courseId,
   }) async {
-    final items = store[userId] ?? const [];
-    return items.where((s) => courseId == null || s.courseId == courseId).toList();
+    final pinned = pinnedStore[userId] ?? const <String>{};
+    final items = (store[userId] ?? const <ChatSessionModel>[])
+        .map((s) => s.copyWith(isPinned: pinned.contains(s.id) || s.isPinned))
+        .where((s) => courseId == null || s.courseId == courseId)
+        .toList();
+    return items;
   }
 
   @override
@@ -40,6 +46,29 @@ class _InMemoryChatSessionCache implements ChatSessionCache {
     list.removeWhere((s) => s.id == session.id);
     list.insert(0, session);
     store[userId] = list;
+  }
+
+  @override
+  Future<void> removeSession(String userId, String sessionId) async {
+    final list = List<ChatSessionModel>.from(store[userId] ?? const []);
+    list.removeWhere((s) => s.id == sessionId);
+    store[userId] = list;
+    pinnedStore[userId]?.remove(sessionId);
+  }
+
+  @override
+  Future<Set<String>> readPinnedSessionIds(String userId) async {
+    return Set<String>.unmodifiable(pinnedStore[userId] ?? const <String>{});
+  }
+
+  @override
+  Future<bool> togglePinnedSession(String userId, String sessionId) async {
+    final set = pinnedStore.putIfAbsent(userId, () => <String>{});
+    final added = set.add(sessionId);
+    if (!added) {
+      set.remove(sessionId);
+    }
+    return added;
   }
 }
 
@@ -179,5 +208,55 @@ void main() {
     vm.clearFilters();
     expect(vm.state.hasActiveFilters, isFalse);
     expect(vm.state.filteredSessions, hasLength(total));
+  });
+
+  test('supports accent-insensitive Vietnamese search, pin, rename and delete', () async {
+    final cache = _InMemoryChatSessionCache();
+    final repo = FakeTutorRepository();
+    final vm = TutorSessionsViewModel(
+      tutorRepository: repo,
+      sessionCache: cache,
+      courseRepository: _StubCourseRepo(),
+      documentRepository: _StubDocRepo(),
+      getUserId: () => 'user-a',
+      getSessionGeneration: () => 1,
+    );
+    addTearDown(vm.dispose);
+
+    await vm.load();
+    expect(normalizeVietnameseForSearch('Kế thừa & Đa hình'), 'ke thua & da hinh');
+
+    // Accent-insensitive match on title ("da hinh" matches "Tính đa hình")
+    vm.setSearchQuery('da hinh');
+    expect(vm.state.filteredSessions, hasLength(1));
+    expect(vm.state.filteredSessions.first.id, 'sess-java-oop-001');
+
+    // Accent-insensitive match on preview ("hop dong hanh vi" matches "hợp đồng hành vi")
+    vm.setSearchQuery('hop dong hanh vi');
+    expect(vm.state.filteredSessions, hasLength(1));
+    expect(vm.state.filteredSessions.first.id, 'sess-java-oop-002');
+    vm.clearFilters();
+
+    // Pin moves session to the top and persists per user
+    final pinned = await vm.togglePinSession('sess-java-oop-001');
+    expect(pinned, isTrue);
+    expect(vm.state.sessions.first.id, 'sess-java-oop-001');
+    expect(vm.state.sessions.first.isPinned, isTrue);
+    expect(await cache.readPinnedSessionIds('user-b'), isEmpty);
+
+    // Rename updates title and preserves pinned status
+    final renameErr = await vm.renameSession(
+      sessionId: 'sess-java-oop-001',
+      title: 'Tổng ôn Đa hình',
+    );
+    expect(renameErr, isNull);
+    expect(vm.state.sessions.first.title, 'Tổng ôn Đa hình');
+    expect(vm.state.sessions.first.isPinned, isTrue);
+
+    // Delete removes session from state and cache
+    final delErr = await vm.deleteSession('sess-java-oop-001');
+    expect(delErr, isNull);
+    expect(vm.state.sessions.any((s) => s.id == 'sess-java-oop-001'), isFalse);
+    expect(await cache.readPinnedSessionIds('user-a'), isEmpty);
   });
 }

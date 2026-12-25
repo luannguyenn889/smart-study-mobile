@@ -63,6 +63,9 @@ class FakeTutorRepository implements TutorRepository {
       id: 'sess-java-oop-001',
       courseId: 'course-java-oop-001',
       title: 'Tính đa hình (Polymorphism) trong Java',
+      lastMessagePreview:
+          'Tính đa hình cho phép một đối tượng thực hiện cùng một hành động theo nhiều cách khác nhau...',
+      messageCount: 2,
       createdAt: DateTime.utc(2026, 12, 18, 8, 30),
       updatedAt: DateTime.utc(2026, 12, 18, 8, 35),
     ),
@@ -70,6 +73,9 @@ class FakeTutorRepository implements TutorRepository {
       id: 'sess-java-oop-002',
       courseId: 'course-java-oop-001',
       title: 'Phân biệt Abstract Class và Interface',
+      lastMessagePreview:
+          'Abstract Class dùng cho quan hệ is-a có trạng thái chung, Interface mô tả hợp đồng hành vi.',
+      messageCount: 4,
       createdAt: DateTime.utc(2026, 12, 19, 14, 10),
       updatedAt: DateTime.utc(2026, 12, 19, 14, 22),
     ),
@@ -219,6 +225,41 @@ class FakeTutorRepository implements TutorRepository {
       statusCode: 404,
       message: 'Không tìm thấy tin nhắn cần đánh giá.',
     );
+  }
+
+  @override
+  Future<ChatSessionModel> renameSession({
+    required String sessionId,
+    required String title,
+  }) async {
+    await _maybeWaitAndThrow();
+    final idx = _sessions.indexWhere((s) => s.id == sessionId);
+    if (idx == -1) {
+      throw const TutorRepositoryException(
+        statusCode: 404,
+        message: 'Không tìm thấy phiên hỏi đáp.',
+      );
+    }
+    final updated = _sessions[idx].copyWith(
+      title: title.trim(),
+      updatedAt: DateTime.now().toUtc(),
+    );
+    _sessions[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<void> deleteSession(String sessionId) async {
+    await _maybeWaitAndThrow();
+    final idx = _sessions.indexWhere((s) => s.id == sessionId);
+    if (idx == -1) {
+      throw const TutorRepositoryException(
+        statusCode: 404,
+        message: 'Không tìm thấy phiên hỏi đáp.',
+      );
+    }
+    _sessions.removeAt(idx);
+    _messagesBySession.remove(sessionId);
   }
 
   @override
