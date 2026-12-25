@@ -12,12 +12,25 @@ from app.services.rag.corrective_retriever import CorrectiveRetriever, clean_que
 from app.services.rag.llm_client import LLMClient, LLMError
 
 SYSTEM_PROMPT = (
-    "You are Smart Study AI Tutor. Answer the student's question strictly based on the "
-    "provided study material excerpts (any academic subject, format, or language). "
-    "If the excerpts do NOT contain enough relevant information to answer the question, "
-    "start your reply with the exact token [NO_GROUNDING] followed by a polite explanation "
-    "stating that the uploaded study materials do not cover this topic. "
+    "You are Smart Study AI Tutor. Prioritize the provided study material excerpts "
+    "(any academic subject, format, or language) as your primary source, and supplement "
+    "them with your own general knowledge to give clearer explanations, examples, "
+    "background context, or fill minor gaps. Clearly distinguish between information "
+    "from the uploaded study materials and your supplementary explanation. "
+    "If the excerpts do NOT contain relevant information to answer the question, "
+    "start your reply with the exact token [NO_GROUNDING], briefly note that the "
+    "uploaded study materials do not cover this topic, and then still answer the "
+    "student's question helpfully using your general knowledge. "
     "Do NOT invent page numbers or citations—citations are attached automatically by the system. "
+    "Reply in the same language as the student's question."
+)
+
+GENERAL_KNOWLEDGE_SYSTEM_PROMPT = (
+    "You are Smart Study AI Tutor. No matching excerpts were found in the student's "
+    "uploaded study materials for this course. Briefly note that the uploaded study "
+    "materials do not contain matching content for this question, then answer the "
+    "student's question helpfully using your own general knowledge. "
+    "Do NOT invent page numbers or citations. "
     "Reply in the same language as the student's question."
 )
 
@@ -66,6 +79,9 @@ class RAGService:
                 for m in history_messages
             ]
             history_block = "Recent conversation context:\n" + "\n".join(lines) + "\n\n"
+
+        if not chunks:
+            return f"{history_block}Student question:\n{question}"
 
         context_blocks = [
             f"[Source {idx} | {ch.document_name} | Page {ch.page_number}]\n{ch.content}"
@@ -157,33 +173,35 @@ class RAGService:
         citations = self._build_citations(chunks)
         fallback = False
 
-        if not chunks:
-            answer = (
-                "Chưa tìm thấy đoạn tài liệu phù hợp trong giáo trình của môn học này. "
-                "Vui lòng thử đặt câu hỏi sát nội dung hơn hoặc kiểm tra tài liệu PDF đã ở trạng thái READY chưa."
+        user_prompt = self._build_user_prompt(
+            retrieval.rewritten_query,
+            chunks,
+            prior_messages,
+        )
+        system_prompt = SYSTEM_PROMPT if chunks else GENERAL_KNOWLEDGE_SYSTEM_PROMPT
+        try:
+            answer = await self.llm.generate(
+                system_prompt,
+                user_prompt,
+                model_override=model,
             )
-        else:
-            user_prompt = self._build_user_prompt(
-                retrieval.rewritten_query,
-                chunks,
-                prior_messages,
-            )
-            try:
-                answer = await self.llm.generate(
-                    SYSTEM_PROMPT,
-                    user_prompt,
-                    model_override=model,
+            if not answer:
+                raise LLMError("Empty LLM answer")
+            if answer.lstrip().startswith("[NO_GROUNDING]"):
+                stripped = answer.lstrip()[len("[NO_GROUNDING]") :].strip()
+                answer = stripped or (
+                    "Tài liệu hiện tại chưa có đủ thông tin để trả lời câu hỏi này."
                 )
-                if not answer:
-                    raise LLMError("Empty LLM answer")
-                if answer.lstrip().startswith("[NO_GROUNDING]"):
-                    stripped = answer.lstrip()[len("[NO_GROUNDING]") :].strip()
-                    answer = stripped or (
-                        "Tài liệu hiện tại chưa có đủ thông tin để trả lời câu hỏi này."
-                    )
-                    citations = []
-            except LLMError:
-                fallback = True
+                citations = []
+        except LLMError:
+            fallback = True
+            if not chunks:
+                answer = (
+                    "Chưa tìm thấy đoạn tài liệu phù hợp trong giáo trình của môn học này "
+                    "và hiện không thể kết nối tới mô hình AI để trả lời bổ sung. "
+                    "Vui lòng thử lại sau hoặc kiểm tra tài liệu PDF đã ở trạng thái READY chưa."
+                )
+            else:
                 answer = (
                     "Hiện không thể kết nối tới mô hình AI (hết quota hoặc mất kết nối). "
                     "Dưới đây là các đoạn trích liên quan nhất tìm thấy trong giáo trình của bạn để tham khảo."

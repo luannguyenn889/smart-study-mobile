@@ -649,3 +649,66 @@ def test_bm25_index_single_load_and_rerank_candidate_cap(
 
     assert seen_pool_sizes
     assert seen_pool_sizes[0] <= 3
+
+
+def test_empty_chunks_fall_back_to_general_knowledge_prompt(client: TestClient):
+    from app.services.rag import rag_service as rag_module
+    from app.services.rag.llm_client import LLMError
+    from app.services.rag.rag_service import (
+        GENERAL_KNOWLEDGE_SYSTEM_PROMPT,
+        SYSTEM_PROMPT,
+    )
+
+    assert "general knowledge" in SYSTEM_PROMPT.lower()
+    assert "[NO_GROUNDING]" in SYSTEM_PROMPT
+
+    headers = _register_and_auth(client, "tv4_hybrid@example.com", "Hybrid User")
+    course_id = client.post(
+        "/api/v1/courses", headers=headers, json={"name": "Hybrid Course"}
+    ).json()["id"]
+
+    captured: list[tuple[str, str]] = []
+
+    class _GeneralKnowledgeLLM:
+        async def generate(
+            self, system_prompt: str, user_prompt: str, *, model_override=None, **kwargs
+        ) -> str:
+            if "plan retrieval queries" in system_prompt.lower():
+                return '{"rewritten_query": "quicksort la gi", "sub_queries": ["quicksort la gi"], "cross_lingual_query": "what is quicksort", "intent": "specific"}'
+            captured.append((system_prompt, user_prompt))
+            return "Tài liệu chưa đề cập. Quicksort là thuật toán sắp xếp chia để trị."
+
+    with patch.object(rag_module, "LLMClient", return_value=_GeneralKnowledgeLLM()):
+        resp = client.post(
+            "/api/v1/chat",
+            headers=headers,
+            json={"course_id": course_id, "question": "quicksort là gì?"},
+        )
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["citations"] == []
+    assert data["fallback"] is False
+    assert "Quicksort" in data["answer"]
+    assert len(captured) == 1
+    assert captured[0][0] == GENERAL_KNOWLEDGE_SYSTEM_PROMPT
+    assert "Study material excerpts:" not in captured[0][1]
+
+    class _OfflineLLM:
+        async def generate(
+            self, system_prompt: str, user_prompt: str, *, model_override=None, **kwargs
+        ) -> str:
+            raise LLMError("offline")
+
+    with patch.object(rag_module, "LLMClient", return_value=_OfflineLLM()):
+        offline_resp = client.post(
+            "/api/v1/chat",
+            headers=headers,
+            json={"course_id": course_id, "question": "quicksort là gì?"},
+        )
+
+    assert offline_resp.status_code == 200
+    offline_data = offline_resp.json()
+    assert offline_data["citations"] == []
+    assert offline_data["fallback"] is True
+    assert "không thể kết nối" in offline_data["answer"].lower()

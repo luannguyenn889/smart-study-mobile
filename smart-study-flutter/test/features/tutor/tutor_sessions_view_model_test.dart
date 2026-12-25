@@ -149,4 +149,35 @@ void main() {
     await cache.clearUserData('user-a');
     expect(await cache.readSessions('user-a'), isEmpty);
   });
+
+  test('filters sessions by search query and course, and clears filters', () async {
+    final vm = TutorSessionsViewModel(
+      tutorRepository: FakeTutorRepository(),
+      sessionCache: _InMemoryChatSessionCache(),
+      courseRepository: _StubCourseRepo(),
+      documentRepository: _StubDocRepo(),
+      getUserId: () => 'user-a',
+      getSessionGeneration: () => 1,
+    );
+    addTearDown(vm.dispose);
+
+    await vm.load();
+    final total = vm.state.sessions.length;
+    expect(total, greaterThan(0));
+
+    final firstTitle = vm.state.sessions.first.title;
+    vm.setSearchQuery(firstTitle.substring(0, 4).toLowerCase());
+    expect(vm.state.hasActiveFilters, isTrue);
+    expect(
+      vm.state.filteredSessions.any((s) => s.title == firstTitle),
+      isTrue,
+    );
+
+    vm.setSearchQuery('khong_ton_tai_xyz_999');
+    expect(vm.state.filteredSessions, isEmpty);
+
+    vm.clearFilters();
+    expect(vm.state.hasActiveFilters, isFalse);
+    expect(vm.state.filteredSessions, hasLength(total));
+  });
 }
