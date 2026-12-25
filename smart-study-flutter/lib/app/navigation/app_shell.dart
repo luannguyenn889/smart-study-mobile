@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/courses/presentation/library_view_model.dart';
+import '../../features/dashboard/presentation/dashboard_view_model.dart';
 import '../../features/tutor/navigation/tutor_routes.dart';
 
 /// Khung điều hướng chính gồm Bottom `NavigationBar` 5 tab:
@@ -14,7 +15,8 @@ class AppShell extends ConsumerStatefulWidget {
 
   final StatefulNavigationShell navigationShell;
 
-  /// Chỉ số tab Thư viện trong thanh điều hướng 5 tab.
+  /// Chỉ số các tab cần tải lại dữ liệu khi chuyển sang.
+  static const int homeTabIndex = 0;
   static const int libraryTabIndex = 1;
 
   @override
@@ -38,12 +40,22 @@ class _AppShellState extends ConsumerState<AppShell> {
     _currentBranchIndex = currentIndex;
     if (previousIndex == currentIndex) return;
 
+    // Làm mới danh sách môn trên Trang chủ khi quay lại tab Home.
+    if (currentIndex == AppShell.homeTabIndex) {
+      Future<void>.microtask(() {
+        if (!mounted) return;
+        unawaited(ref.read(dashboardViewModelProvider.notifier).load());
+      });
+    }
+
     // Tải lại hoặc tạm dừng polling tài liệu của TV3 khi vào/rời tab Thư viện.
-    final library = ref.read(libraryViewModelProvider.notifier);
     if (currentIndex == AppShell.libraryTabIndex) {
-      unawaited(library.load());
+      Future<void>.microtask(() {
+        if (!mounted) return;
+        unawaited(ref.read(libraryViewModelProvider.notifier).load());
+      });
     } else if (previousIndex == AppShell.libraryTabIndex) {
-      library.pausePolling();
+      ref.read(libraryViewModelProvider.notifier).pausePolling();
     }
   }
 

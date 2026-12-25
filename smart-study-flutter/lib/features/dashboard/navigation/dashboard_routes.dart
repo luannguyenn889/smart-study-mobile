@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
 
-import '../presentation/dashboard_placeholder_screen.dart';
+import '../presentation/dashboard_screen.dart';
 
 /// Khai báo route cho feature `dashboard` (TV2).
 abstract final class DashboardRoutes {
@@ -11,7 +11,7 @@ List<RouteBase> buildDashboardRoutes() {
   return <RouteBase>[
     GoRoute(
       path: DashboardRoutes.home,
-      builder: (context, state) => const DashboardPlaceholderScreen(),
+      builder: (context, state) => const DashboardScreen(),
     ),
   ];
 }

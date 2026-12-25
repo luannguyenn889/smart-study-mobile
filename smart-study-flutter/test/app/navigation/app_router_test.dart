@@ -12,12 +12,23 @@ import 'package:smart_study_flutter/features/auth/data/auth_models.dart';
 import 'package:smart_study_flutter/features/auth/data/auth_repository.dart';
 import 'package:smart_study_flutter/features/auth/data/google_sign_in_service.dart';
 import 'package:smart_study_flutter/features/courses/navigation/library_routes.dart';
+import 'package:smart_study_flutter/features/dashboard/data/dashboard_repository.dart';
 import 'package:smart_study_flutter/features/dashboard/navigation/dashboard_routes.dart';
 import 'package:smart_study_flutter/features/progress/navigation/progress_routes.dart';
 import 'package:smart_study_flutter/features/tutor/navigation/tutor_routes.dart';
 import 'package:smart_study_flutter/main.dart';
 
 import '../../helpers/fakes.dart';
+
+class _EmptyDashboardRepository implements DashboardRepository {
+  @override
+  Future<DashboardData> readCached(String userId) async =>
+      const DashboardData();
+
+  @override
+  Future<Result<DashboardData>> refresh(String userId) async =>
+      const Success<DashboardData>(DashboardData());
+}
 
 void main() {
   testWidgets(
@@ -32,6 +43,8 @@ void main() {
           authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
           googleSignInServiceProvider
               .overrideWithValue(FakeGoogleSignInService()),
+          dashboardRepositoryProvider
+              .overrideWithValue(_EmptyDashboardRepository()),
         ],
       );
       addTearDown(container.dispose);
@@ -60,7 +73,7 @@ void main() {
   );
 
   testWidgets(
-    'Authenticated user switches all 5 tabs, logs out, and cannot reopen private screens',
+    'Authenticated user lands on Home, switches all 5 tabs, logs out, and cannot reopen private screens',
     (tester) async {
       final tokenStorage = FakeTokenStorage(
         const TokenPair(accessToken: 'access-1', refreshToken: 'refresh-1'),
@@ -84,6 +97,8 @@ void main() {
           authRepositoryProvider.overrideWithValue(authRepo),
           googleSignInServiceProvider
               .overrideWithValue(FakeGoogleSignInService()),
+          dashboardRepositoryProvider
+              .overrideWithValue(_EmptyDashboardRepository()),
         ],
       );
       addTearDown(container.dispose);
@@ -96,8 +111,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Sprint 1: sau đăng nhập mở thẳng tab Thư viện.
-      expect(find.text('Thư viện của tôi'), findsOneWidget);
+      // Sprint 2: sau đăng nhập mở thẳng tab Home.
+      expect(find.text('Xin chào, 2'), findsOneWidget);
+      expect(find.text('Tiếp tục học'), findsOneWidget);
 
       // Kiểm tra đủ 5 nhãn trên NavigationBar.
       expect(find.text('Home'), findsOneWidget);
@@ -106,10 +122,10 @@ void main() {
       expect(find.text('Tiến độ'), findsOneWidget);
       expect(find.text('Cá nhân'), findsOneWidget);
 
-      // Chuyển qua từng tab: Home -> Luyện tập -> Tiến độ -> Cá nhân -> Thư viện.
-      await tester.tap(find.text('Home'));
+      // Chuyển qua từng tab: Thư viện -> Luyện tập -> Tiến độ -> Cá nhân.
+      await tester.tap(find.text('Thư viện'));
       await tester.pumpAndSettle();
-      expect(find.text('Trang chủ học tập'), findsOneWidget);
+      expect(find.text('Thư viện của tôi'), findsOneWidget);
 
       await tester.tap(find.text('Luyện tập'));
       await tester.pumpAndSettle();
@@ -134,7 +150,7 @@ void main() {
       expect(GoRouter.of(loginContext).canPop(), isFalse);
 
       // Thử mở lại màn hình cần đăng nhập -> bị chặn về Login.
-      container.read(appRouterProvider).go(LibraryRoutes.library);
+      container.read(appRouterProvider).go(DashboardRoutes.home);
       await tester.pumpAndSettle();
       expect(find.text('Chào mừng trở lại'), findsOneWidget);
     },

@@ -8,9 +8,20 @@ import 'package:smart_study_flutter/core/storage/storage_providers.dart';
 import 'package:smart_study_flutter/features/auth/data/auth_models.dart';
 import 'package:smart_study_flutter/features/auth/data/auth_repository.dart';
 import 'package:smart_study_flutter/features/auth/data/google_sign_in_service.dart';
+import 'package:smart_study_flutter/features/dashboard/data/dashboard_repository.dart';
 import 'package:smart_study_flutter/main.dart';
 
 import '../../helpers/fakes.dart';
+
+class _EmptyDashboardRepository implements DashboardRepository {
+  @override
+  Future<DashboardData> readCached(String userId) async =>
+      const DashboardData();
+
+  @override
+  Future<Result<DashboardData>> refresh(String userId) async =>
+      const Success<DashboardData>(DashboardData());
+}
 
 void main() {
   testWidgets(
@@ -36,6 +47,8 @@ void main() {
             userDataCleanerProvider.overrideWithValue(cleaner),
             authRepositoryProvider.overrideWithValue(authRepo),
             googleSignInServiceProvider.overrideWithValue(googleService),
+            dashboardRepositoryProvider
+                .overrideWithValue(_EmptyDashboardRepository()),
           ],
           child: const SmartStudyApp(),
         ),
@@ -60,6 +73,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(authRepo.loginCalls, 1);
+      expect(find.text('Xin chào, Khoa'), findsOneWidget);
+
+      await tester.tap(find.text('Thư viện'));
+      await tester.pumpAndSettle();
       expect(find.text('Thư viện của tôi'), findsOneWidget);
 
       await tester.tap(find.text('Cá nhân'));
