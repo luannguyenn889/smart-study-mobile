@@ -12,7 +12,6 @@ import '../../features/profile/navigation/profile_routes.dart';
 import '../../features/progress/navigation/progress_routes.dart';
 import '../../features/quiz/navigation/quiz_routes.dart';
 import '../../features/tutor/navigation/tutor_routes.dart';
-import '../../features/tutor/presentation/ai_prep_demo_screen.dart';
 import 'app_shell.dart';
 import 'route_placeholder_screen.dart';
 
@@ -54,35 +53,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // 1. Nhóm `auth` (TV1)
       ...buildAuthRoutes(onAuthenticated: () {}),
 
-      // 2. Nhóm `tutor` (TV4 - khai báo route sẵn cho Sprint 2, giữ màn demo S1)
-      GoRoute(
-        path: TutorRoutes.root,
-        builder: (context, state) => const RoutePlaceholderScreen(
-          title: 'AI Gia sư',
-          description: 'Tính năng hỏi đáp RAG theo tài liệu sẽ có ở Sprint 2.',
-          icon: Icons.smart_toy_rounded,
-        ),
-      ),
-      GoRoute(
-        path: TutorRoutes.demo,
-        builder: (context, state) => const AiPrepDemoScreen(),
-      ),
-      GoRoute(
-        path: TutorRoutes.sessions,
-        builder: (context, state) => const RoutePlaceholderScreen(
-          title: 'Lịch sử AI Gia sư',
-          description: 'Danh sách phiên hỏi đáp sẽ được tích hợp ở Sprint 2.',
-          icon: Icons.forum_rounded,
-        ),
-      ),
-      GoRoute(
-        path: TutorRoutes.chatPattern,
-        builder: (context, state) => const RoutePlaceholderScreen(
-          title: 'Cuộc trò chuyện AI',
-          description: 'Màn hình chat theo tài liệu sẽ được tích hợp ở Sprint 2.',
-          icon: Icons.chat_bubble_outline_rounded,
-        ),
-      ),
+      // 2. Nhóm `tutor` (TV4 - Hybrid Advanced RAG Tutor + màn demo S1)
+      ...buildTutorRoutes(),
 
       // 3. Nhóm `flashcards` (TV4 - khai báo route sẵn cho Sprint 3)
       GoRoute(

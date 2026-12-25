@@ -15,10 +15,13 @@ from app.services.documents.pdf_extractor import extract_pdf_pages
 logger = logging.getLogger(__name__)
 
 
-def ingest_document_task(document_id: str) -> None:
+def ingest_document_task(
+    document_id: str,
+    embedding_provider: str | None = None,
+) -> None:
     """
     Background PDF ingestion pipeline:
-    UPLOADED -> PROCESSING -> PyMuPDF extract -> chunk -> MiniLM embed -> ChromaDB -> READY / FAILED
+    UPLOADED -> PROCESSING -> PyMuPDF/OCR extract -> chunk -> embed -> ChromaDB -> READY / FAILED
     """
     settings = get_settings()
     db = SessionLocal()
@@ -57,7 +60,9 @@ def ingest_document_task(document_id: str) -> None:
             )
             return
 
-        embeddings = get_embedder().embed_texts([c.content for c in text_chunks])
+        embeddings = get_embedder(embedding_provider).embed_texts(
+            [c.content for c in text_chunks]
+        )
 
         db_chunks: list[DocumentChunk] = []
         chroma_ids: list[str] = []

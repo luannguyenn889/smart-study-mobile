@@ -27,4 +27,9 @@ abstract interface class TutorRepository {
     required String messageId,
     required ChatFeedbackType feedback,
   });
+
+  Future<void> reindexDocument(
+    String documentId, {
+    String? embeddingProvider,
+  });
 }

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.models.chat import ChatMessage, ChatSession
 from app.models.user import User
@@ -11,10 +12,36 @@ from app.schemas.chat import (
     ChatRequest,
     ChatResponse,
     ChatSessionResponse,
+    RAGConfigResponse,
 )
+from app.services.documents.embedder import SUPPORTED_EMBEDDING_PROVIDERS
+from app.services.rag.llm_client import SUPPORTED_GEMINI_MODELS, SUPPORTED_OLLAMA_MODELS
 from app.services.rag.rag_service import RAGService
+from app.services.rag.reranker import SUPPORTED_RERANKER_PROVIDERS
 
 router = APIRouter(prefix="/chat", tags=["RAG Tutor"])
+
+
+@router.get("/config", response_model=RAGConfigResponse)
+def get_rag_config(
+    current_user: User = Depends(get_current_user),
+):
+    del current_user
+    settings = get_settings()
+    return RAGConfigResponse(
+        embedding_provider=settings.embedding_provider,
+        available_embedding_providers=list(SUPPORTED_EMBEDDING_PROVIDERS),
+        reranker_provider=settings.reranker_provider,
+        available_reranker_providers=list(SUPPORTED_RERANKER_PROVIDERS),
+        llm_provider=settings.llm_provider,
+        gemini_model=settings.gemini_model,
+        available_gemini_models=list(SUPPORTED_GEMINI_MODELS),
+        ollama_model=settings.ollama_model,
+        available_ollama_models=list(SUPPORTED_OLLAMA_MODELS),
+        hybrid_enabled=settings.rag_hybrid_enabled,
+        crag_enabled=settings.rag_crag_enabled,
+        ocr_enabled=settings.ocr_enabled,
+    )
 
 
 @router.post("", response_model=ChatResponse)
@@ -30,6 +57,8 @@ async def chat(
         document_ids=payload.document_ids,
         session_id=payload.session_id,
         top_k=payload.top_k,
+        model=payload.model,
+        embedding_provider=payload.embedding_provider,
     )
 
 

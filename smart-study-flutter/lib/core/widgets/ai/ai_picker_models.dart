@@ -74,6 +74,7 @@ class SelectableDocument {
     required this.filename,
     required this.status,
     required this.pageCount,
+    this.chunkCount = 0,
     this.errorMessage,
   });
 
@@ -82,6 +83,7 @@ class SelectableDocument {
   final String filename;
   final AiDocumentStatus status;
   final int pageCount;
+  final int chunkCount;
   final String? errorMessage;
 
   bool get isSelectable => status.isSelectable;
@@ -95,11 +97,19 @@ class SelectableDocument {
           filename == other.filename &&
           status == other.status &&
           pageCount == other.pageCount &&
+          chunkCount == other.chunkCount &&
           errorMessage == other.errorMessage;
 
   @override
-  int get hashCode =>
-      Object.hash(id, courseId, filename, status, pageCount, errorMessage);
+  int get hashCode => Object.hash(
+        id,
+        courseId,
+        filename,
+        status,
+        pageCount,
+        chunkCount,
+        errorMessage,
+      );
 }
 
 /// Kết quả trả về từ [CourseDocumentPickerSheet].
