@@ -15,8 +15,8 @@ import '../../features/tutor/navigation/tutor_routes.dart';
 import 'app_shell.dart';
 import 'route_placeholder_screen.dart';
 
-/// Route mặc định sau khi đăng nhập ở Sprint 1 (mục 6 `sprint-1.md`).
-const String kSprint1PostLoginRoute = LibraryRoutes.library;
+/// Route mặc định sau khi đăng nhập từ Sprint 2 (mục 6 `sprint-1.md` & `sprint-2.md`).
+const String kPostLoginRoute = DashboardRoutes.home;
 
 /// Router gốc quản lý 8 nhóm route theo mô hình Nested Feature Routing:
 /// - Ngoài thanh tab: `auth`, `tutor`, `flashcards`
@@ -42,9 +42,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return isAuthRoute ? null : AuthRoutes.login;
       }
 
-      // Đã đăng nhập thì đưa thẳng vào Thư viện (Sprint 1).
+      // Đã đăng nhập thì đưa thẳng vào Trang chủ Home (từ Sprint 2).
       if (isAuthRoute) {
-        return kSprint1PostLoginRoute;
+        return kPostLoginRoute;
       }
 
       return null;
