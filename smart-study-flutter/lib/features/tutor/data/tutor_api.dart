@@ -51,6 +51,21 @@ class TutorApi {
     return ChatMessageModel.fromJson(response.data ?? const <String, dynamic>{});
   }
 
+  Future<ChatSessionModel> renameSession({
+    required String sessionId,
+    required String title,
+  }) async {
+    final response = await _dio.patch<Map<String, dynamic>>(
+      '/chat/sessions/$sessionId',
+      data: {'title': title},
+    );
+    return ChatSessionModel.fromJson(response.data ?? const <String, dynamic>{});
+  }
+
+  Future<void> deleteSession(String sessionId) async {
+    await _dio.delete<void>('/chat/sessions/$sessionId');
+  }
+
   Future<void> reindexDocument(
     String documentId, {
     String? embeddingProvider,

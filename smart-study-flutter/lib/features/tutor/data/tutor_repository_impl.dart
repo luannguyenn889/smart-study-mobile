@@ -99,6 +99,39 @@ class TutorRepositoryImpl implements TutorRepository {
   }
 
   @override
+  Future<ChatSessionModel> renameSession({
+    required String sessionId,
+    required String title,
+  }) async {
+    try {
+      final updated = await _api.renameSession(
+        sessionId: sessionId,
+        title: title,
+      );
+      final userId = _getCurrentUserId();
+      if (userId != null && userId.isNotEmpty) {
+        await _cache.upsertSession(userId, updated);
+      }
+      return updated;
+    } on DioException catch (error) {
+      throw _mapDioError(error);
+    }
+  }
+
+  @override
+  Future<void> deleteSession(String sessionId) async {
+    try {
+      await _api.deleteSession(sessionId);
+      final userId = _getCurrentUserId();
+      if (userId != null && userId.isNotEmpty) {
+        await _cache.removeSession(userId, sessionId);
+      }
+    } on DioException catch (error) {
+      throw _mapDioError(error);
+    }
+  }
+
+  @override
   Future<void> reindexDocument(
     String documentId, {
     String? embeddingProvider,

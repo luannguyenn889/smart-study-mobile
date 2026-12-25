@@ -50,8 +50,14 @@ class ChatSessionResponse(BaseModel):
     id: str
     course_id: str | None
     title: str
+    last_message_preview: str | None = None
+    message_count: int = 0
     created_at: datetime
     updated_at: datetime
+
+
+class ChatSessionUpdateRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
 
 
 class ChatMessageResponse(BaseModel):

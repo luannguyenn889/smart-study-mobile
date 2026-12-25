@@ -12,9 +12,21 @@ void main() {
 
   final sampleSessions = [
     ChatSessionModel(
+      id: 's0',
+      courseId: 'c1',
+      title: 'Tổng ôn cuối kỳ Java OOP',
+      lastMessagePreview: 'Đa hình và kế thừa là 2 trụ cột quan trọng của OOP.',
+      messageCount: 6,
+      isPinned: true,
+      createdAt: DateTime(2026, 12, 12, 9, 0),
+      updatedAt: DateTime(2026, 12, 12, 9, 0),
+    ),
+    ChatSessionModel(
       id: 's1',
       courseId: 'c1',
       title: 'Ôn tập Đa hình Java',
+      lastMessagePreview: 'Dynamic Method Dispatch xác định phương thức chạy lúc runtime.',
+      messageCount: 4,
       createdAt: fixedNow.subtract(const Duration(seconds: 30)),
       updatedAt: fixedNow.subtract(const Duration(seconds: 30)),
     ),
@@ -22,6 +34,8 @@ void main() {
       id: 's2',
       courseId: 'c2',
       title: 'Cây nhị phân tìm kiếm',
+      lastMessagePreview: 'Độ phức tạp tìm kiếm trung bình là O(log n).',
+      messageCount: 2,
       createdAt: fixedNow.subtract(const Duration(days: 1, hours: 2)),
       updatedAt: fixedNow.subtract(const Duration(days: 1, hours: 2)),
     ),
@@ -73,12 +87,25 @@ void main() {
         final searchController = TextEditingController();
         addTearDown(searchController.dispose);
         var cleared = false;
+        String? pinnedId;
+        String? renamedId;
+        String? deletedId;
 
         final state = TutorSessionsUiState(
           sessions: sampleSessions,
           courses: const [
-            SelectableCourse(id: 'c1', name: 'Java OOP', documentCount: 2),
-            SelectableCourse(id: 'c2', name: 'CTDL', documentCount: 1),
+            SelectableCourse(
+              id: 'c1',
+              name: 'Java OOP',
+              documentCount: 2,
+              colorHex: '#0B63CE',
+            ),
+            SelectableCourse(
+              id: 'c2',
+              name: 'CTDL',
+              documentCount: 1,
+              colorHex: '#15803D',
+            ),
           ],
         );
 
@@ -94,6 +121,9 @@ void main() {
             onClearFilters: () => cleared = true,
             onStartNewSession: () {},
             onOpenSession: (_) {},
+            onTogglePinSession: (s) => pinnedId = s.id,
+            onRenameSession: (s) => renamedId = s.id,
+            onDeleteSession: (s) => deletedId = s.id,
           ),
           brightness: brightness,
           surfaceSize: const Size(360, 800),
@@ -102,12 +132,44 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
+        expect(find.byKey(const ValueKey('session_group_pinned')), findsOneWidget);
         expect(find.byKey(const ValueKey('session_group_today')), findsOneWidget);
+        expect(find.text('Đã ghim'), findsOneWidget);
+        expect(find.text('Hôm nay'), findsOneWidget);
+        expect(find.textContaining('6 tin nhắn'), findsOneWidget);
+        expect(
+          find.textContaining('Đa hình và kế thừa'),
+          findsOneWidget,
+        );
+
+        // Action menu meets >= 48dp touch target and invokes Pin / Rename / Delete
+        final menuBtn = find.byKey(const ValueKey('session_menu_s0'));
+        expect(menuBtn, findsOneWidget);
+        expectMinTouchTarget(tester, menuBtn);
+
+        await tester.tap(menuBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Bỏ ghim'));
+        await tester.pumpAndSettle();
+        expect(pinnedId, 's0');
+
+        await tester.tap(menuBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Đổi tên'));
+        await tester.pumpAndSettle();
+        expect(renamedId, 's0');
+
+        await tester.tap(menuBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Xóa cuộc trò chuyện'));
+        await tester.pumpAndSettle();
+        expect(deletedId, 's0');
+
+        // Scroll down to verify lazy ListView.builder renders 7 ngày qua & Cũ hơn
+        await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+        await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('session_group_week')), findsOneWidget);
         expect(find.byKey(const ValueKey('session_group_older')), findsOneWidget);
-        expect(find.text('Hôm nay'), findsOneWidget);
-        expect(find.text('7 ngày qua'), findsOneWidget);
-        expect(find.text('Cũ hơn'), findsOneWidget);
 
         // No-results state with clear filters CTA
         await pumpThemedWidget(

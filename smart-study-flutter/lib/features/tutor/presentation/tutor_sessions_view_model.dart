@@ -15,6 +15,22 @@ import '../data/models/chat_models.dart';
 import '../data/tutor_providers.dart';
 import '../data/tutor_repository.dart';
 
+/// Chuẩn hóa chuỗi tiếng Việt (bỏ dấu & viết thường) để tìm kiếm không dấu.
+String normalizeVietnameseForSearch(String input) {
+  const accented =
+      'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
+  const plain =
+      'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
+  final lowered = input.trim().toLowerCase();
+  final buffer = StringBuffer();
+  for (var i = 0; i < lowered.length; i++) {
+    final ch = lowered[i];
+    final idx = accented.indexOf(ch);
+    buffer.write(idx == -1 ? ch : plain[idx]);
+  }
+  return buffer.toString();
+}
+
 @immutable
 class TutorSessionsUiState {
   const TutorSessionsUiState({
@@ -45,18 +61,22 @@ class TutorSessionsUiState {
       selectedCourseFilterId != null || searchQuery.trim().isNotEmpty;
 
   List<ChatSessionModel> get filteredSessions {
-    final query = searchQuery.trim().toLowerCase();
+    final normalizedQuery = normalizeVietnameseForSearch(searchQuery);
     return sessions.where((s) {
       if (selectedCourseFilterId != null &&
           s.courseId != selectedCourseFilterId) {
         return false;
       }
-      if (query.isEmpty) return true;
-      final matchesTitle = s.title.toLowerCase().contains(query);
-      final matchesCourse = courseNameFor(s.courseId)
-          .toLowerCase()
-          .contains(query);
-      return matchesTitle || matchesCourse;
+      if (normalizedQuery.isEmpty) return true;
+      final matchesTitle = normalizeVietnameseForSearch(s.title)
+          .contains(normalizedQuery);
+      final matchesCourse = normalizeVietnameseForSearch(
+        courseNameFor(s.courseId),
+      ).contains(normalizedQuery);
+      final matchesPreview = s.lastMessagePreview != null &&
+          normalizeVietnameseForSearch(s.lastMessagePreview!)
+              .contains(normalizedQuery);
+      return matchesTitle || matchesCourse || matchesPreview;
     }).toList(growable: false);
   }
 
@@ -66,6 +86,14 @@ class TutorSessionsUiState {
       if (course.id == courseId) return course.name;
     }
     return 'Môn học';
+  }
+
+  String? courseColorHexFor(String? courseId) {
+    if (courseId == null) return null;
+    for (final course in courses) {
+      if (course.id == courseId) return course.colorHex;
+    }
+    return null;
   }
 
   TutorSessionsUiState copyWith({
@@ -111,6 +139,7 @@ List<SelectableCourse> mapCoursesToSelectable(
           name: course.name,
           description: course.description,
           documentCount: docs.where((d) => d.courseId == course.id).length,
+          colorHex: course.colorHex,
         ),
       )
       .toList(growable: false);
@@ -230,9 +259,17 @@ class TutorSessionsViewModel extends ChangeNotifier {
       ]);
       if (_disposed || _getSessionGeneration() != generation) return;
 
-      final sessions = results[0] as List<ChatSessionModel>;
+      final rawSessions = results[0] as List<ChatSessionModel>;
       final coursesRes = results[1] as Result<List<CourseModel>>;
       final docsRes = results[2] as Result<List<DocumentModel>>;
+      final pinnedIds = await _cache.readPinnedSessionIds(userId);
+      final sessions = rawSessions
+          .map((s) => s.copyWith(isPinned: pinnedIds.contains(s.id)))
+          .toList(growable: false);
+      sessions.sort((a, b) {
+        if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+        return b.updatedAt.compareTo(a.updatedAt);
+      });
 
       final courses = switch (coursesRes) {
         Success<List<CourseModel>>(:final data) => data,
@@ -277,6 +314,87 @@ class TutorSessionsViewModel extends ChangeNotifier {
           isOfflineCacheShown: _state.sessions.isNotEmpty,
         ),
       );
+    }
+  }
+
+  Future<bool> togglePinSession(String sessionId) async {
+    final userId = _getUserId();
+    if (userId == null || userId.isEmpty) return false;
+    final nowPinned = await _cache.togglePinnedSession(userId, sessionId);
+    if (_disposed) return nowPinned;
+
+    final updated = _state.sessions
+        .map((s) => s.id == sessionId ? s.copyWith(isPinned: nowPinned) : s)
+        .toList(growable: true)
+      ..sort((a, b) {
+        if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+        return b.updatedAt.compareTo(a.updatedAt);
+      });
+    _update(_state.copyWith(sessions: List<ChatSessionModel>.unmodifiable(updated)));
+    await _cache.saveSessions(userId, updated);
+    return nowPinned;
+  }
+
+  Future<String?> renameSession({
+    required String sessionId,
+    required String title,
+  }) async {
+    final cleaned = title.trim();
+    if (cleaned.isEmpty) {
+      return 'Vui lòng nhập tên cuộc trò chuyện.';
+    }
+    final userId = _getUserId();
+    final generation = _getSessionGeneration();
+    try {
+      final renamed = await _tutorRepo.renameSession(
+        sessionId: sessionId,
+        title: cleaned,
+      );
+      if (_disposed || _getSessionGeneration() != generation) return null;
+      final updated = _state.sessions
+          .map(
+            (s) => s.id == sessionId
+                ? renamed.copyWith(
+                    isPinned: s.isPinned,
+                    lastMessagePreview:
+                        renamed.lastMessagePreview ?? s.lastMessagePreview,
+                    messageCount: renamed.messageCount > 0
+                        ? renamed.messageCount
+                        : s.messageCount,
+                  )
+                : s,
+          )
+          .toList(growable: false);
+      _update(_state.copyWith(sessions: updated));
+      if (userId != null && userId.isNotEmpty) {
+        await _cache.saveSessions(userId, updated);
+      }
+      return null;
+    } on TutorRepositoryException catch (error) {
+      return error.message;
+    } catch (_) {
+      return 'Không thể đổi tên cuộc trò chuyện. Vui lòng thử lại.';
+    }
+  }
+
+  Future<String?> deleteSession(String sessionId) async {
+    final userId = _getUserId();
+    final generation = _getSessionGeneration();
+    try {
+      await _tutorRepo.deleteSession(sessionId);
+      if (_disposed || _getSessionGeneration() != generation) return null;
+      final remaining = _state.sessions
+          .where((s) => s.id != sessionId)
+          .toList(growable: false);
+      _update(_state.copyWith(sessions: remaining));
+      if (userId != null && userId.isNotEmpty) {
+        await _cache.removeSession(userId, sessionId);
+      }
+      return null;
+    } on TutorRepositoryException catch (error) {
+      return error.message;
+    } catch (_) {
+      return 'Không thể xóa cuộc trò chuyện. Vui lòng thử lại.';
     }
   }
 
