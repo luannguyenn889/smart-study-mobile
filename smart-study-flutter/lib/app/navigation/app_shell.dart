@@ -1,0 +1,103 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/courses/presentation/library_view_model.dart';
+
+/// Khung điều hướng chính gồm Bottom `NavigationBar` 5 tab:
+/// `Home` · `Thư viện` · `Luyện tập` · `Tiến độ` · `Cá nhân`.
+class AppShell extends ConsumerStatefulWidget {
+  const AppShell({super.key, required this.navigationShell});
+
+  final StatefulNavigationShell navigationShell;
+
+  /// Chỉ số tab Thư viện trong thanh điều hướng 5 tab.
+  static const int libraryTabIndex = 1;
+
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  late int _currentBranchIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentBranchIndex = widget.navigationShell.currentIndex;
+  }
+
+  @override
+  void didUpdateWidget(covariant AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final currentIndex = widget.navigationShell.currentIndex;
+    final previousIndex = _currentBranchIndex;
+    _currentBranchIndex = currentIndex;
+    if (previousIndex == currentIndex) return;
+
+    // Tải lại hoặc tạm dừng polling tài liệu của TV3 khi vào/rời tab Thư viện.
+    final library = ref.read(libraryViewModelProvider.notifier);
+    if (currentIndex == AppShell.libraryTabIndex) {
+      unawaited(library.load());
+    } else if (previousIndex == AppShell.libraryTabIndex) {
+      library.pausePolling();
+    }
+  }
+
+  void _onSelectTab(int index) {
+    widget.navigationShell.goBranch(
+      index,
+      initialLocation: index == widget.navigationShell.currentIndex,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      body: widget.navigationShell,
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colorScheme.outlineVariant)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: NavigationBar(
+            selectedIndex: widget.navigationShell.currentIndex,
+            onDestinationSelected: _onSelectTab,
+            destinations: const <NavigationDestination>[
+              NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home_rounded),
+                label: 'Home',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.library_books_outlined),
+                selectedIcon: Icon(Icons.library_books_rounded),
+                label: 'Thư viện',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.quiz_outlined),
+                selectedIcon: Icon(Icons.quiz_rounded),
+                label: 'Luyện tập',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.bar_chart_outlined),
+                selectedIcon: Icon(Icons.bar_chart_rounded),
+                label: 'Tiến độ',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.person_outline_rounded),
+                selectedIcon: Icon(Icons.person_rounded),
+                label: 'Cá nhân',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
