@@ -325,3 +325,172 @@ def test_quiz_api_schema_rejects_out_of_range_num_questions(db_session):
                 json={"course_id": "any", "num_questions": invalid_count},
             )
             assert resp.status_code == 422
+
+
+def test_extract_json_array_handles_brackets_and_code_tokens():
+    from app.services.quiz.quiz_service import _extract_json_array
+
+    raw = (
+        "Dựa trên [Chunk 0] với mảng int[] trong Java, đây là câu hỏi:\n"
+        '[{"prompt": "Khai báo mảng int[] nào đúng?", '
+        '"options": ["int[] a = new int[3];", "int a = [];", "array a;", "list a;"], '
+        '"correct_index": 0, "explanation": "Cú pháp chuẩn Java.", "chunk_ref": 0}]'
+    )
+    parsed = _extract_json_array(raw)
+    assert len(parsed) == 1
+    assert "int[]" in parsed[0]["prompt"]
+
+
+def test_parse_valid_questions_dedupes_shuffles_and_fills_explanation():
+    import random
+    from app.services.quiz.quiz_service import _parse_valid_questions
+
+    chunks_meta = [
+        {"document_id": "d1", "document_name": "oop.pdf", "page": 7, "content": "Nội dung OOP"}
+    ]
+    parsed = [
+        # Duplicate options -> rejected
+        {
+            "prompt": "Câu bị trùng đáp án?",
+            "options": ["OOP", "oop ", "Functional", "Procedural"],
+            "correct_index": 0,
+            "explanation": "Giải thích",
+            "chunk_ref": 0,
+        },
+        # Valid question with empty explanation -> accepted, shuffled, fallback explanation
+        {
+            "prompt": "Tính đóng gói (Encapsulation) là gì?",
+            "options": ["Ẩn dữ liệu nội bộ", "Kế thừa lớp cha", "Đa hình lúc chạy", "Biên dịch JIT"],
+            "correct_index": 0,
+            "explanation": "",
+            "chunk_ref": 0,
+        },
+        # Duplicate prompt -> rejected
+        {
+            "prompt": "  tính đóng gói (encapsulation) là gì? ",
+            "options": ["A", "B", "C", "D"],
+            "correct_index": 1,
+            "explanation": "Trùng câu hỏi",
+            "chunk_ref": 0,
+        },
+    ]
+
+    valid = _parse_valid_questions(
+        parsed=parsed,
+        chunks_meta=chunks_meta,
+        num_questions=5,
+        default_topic="OOP",
+        rng=random.Random(42),
+    )
+    assert len(valid) == 1
+    q = valid[0]
+    assert q["options"][q["correct_index"]] == "Ẩn dữ liệu nội bộ"
+    assert "oop.pdf" in q["explanation"]
+    assert "trang 7" in q["explanation"]
+
+
+def test_filter_noise_rows_skips_toc_cover_and_references():
+    from types import SimpleNamespace
+    from app.services.quiz.quiz_service import _filter_noise_rows
+
+    rows = [
+        (SimpleNamespace(page_number=1, content="ISBN 978-0-123456-78-9 All rights reserved Copyright © 2025 Nhà xuất bản Giáo dục Việt Nam"), "d"),
+        (SimpleNamespace(page_number=2, content="Mục lục\nChương 1 ........ 5\nChương 2 ........ 15\nChương 3 ........ 30"), "d"),
+        (SimpleNamespace(page_number=5, content="Tính đa hình trong lập trình hướng đối tượng cho phép một giao diện duy nhất biểu diễn nhiều hành vi khác nhau ở thời điểm chạy."), "d"),
+        (SimpleNamespace(page_number=10, content="Tài liệu tham khảo\n[1] Gamma et al. Design Patterns, 1994. [2] Martin, Clean Code, 2008."), "d"),
+    ]
+    cleaned = _filter_noise_rows(rows)
+    assert len(cleaned) == 1
+    assert cleaned[0][0].page_number == 5
+
+
+def test_delete_quiz_user_isolation_and_attempt_stats(db_session):
+    from app.models.quiz import Question, QuizAttempt
+
+    user, course = _seed_user_and_course(db_session, email="owner@example.com")
+    other, _ = _seed_user_and_course(db_session, email="stranger@example.com")
+
+    with TestClient(app) as client:
+        reg1 = client.post(
+            "/api/v1/auth/register",
+            json={"email": "owner2@example.com", "full_name": "Owner", "password": "secret123"},
+        )
+        assert reg1.status_code == 201
+        owner_id = reg1.json()["id"]
+        token1 = client.post(
+            "/api/v1/auth/login",
+            json={"email": "owner2@example.com", "password": "secret123"},
+        ).json()["access_token"]
+
+        reg2 = client.post(
+            "/api/v1/auth/register",
+            json={"email": "other2@example.com", "full_name": "Other", "password": "secret123"},
+        )
+        assert reg2.status_code == 201
+        token2 = client.post(
+            "/api/v1/auth/login",
+            json={"email": "other2@example.com", "password": "secret123"},
+        ).json()["access_token"]
+
+        owner_course = Course(user_id=owner_id, name="CS101")
+        db_session.add(owner_course)
+        db_session.flush()
+
+        quiz = Quiz(user_id=owner_id, course_id=owner_course.id, title="Quiz: CS101")
+        db_session.add(quiz)
+        db_session.flush()
+        db_session.add(
+            Question(
+                quiz_id=quiz.id,
+                prompt="Câu 1?",
+                options=["A", "B", "C", "D"],
+                correct_index=0,
+                explanation="Giải thích",
+            )
+        )
+        db_session.add(
+            QuizAttempt(
+                quiz_id=quiz.id,
+                user_id=owner_id,
+                score=60.0,
+                correct_count=3,
+                total_questions=5,
+            )
+        )
+        db_session.add(
+            QuizAttempt(
+                quiz_id=quiz.id,
+                user_id=owner_id,
+                score=90.0,
+                correct_count=9,
+                total_questions=10,
+            )
+        )
+        db_session.commit()
+
+        list_resp = client.get(
+            "/api/v1/quizzes",
+            headers={"Authorization": f"Bearer {token1}"},
+        )
+        assert list_resp.status_code == 200
+        items = list_resp.json()
+        assert len(items) == 1
+        assert items[0]["attempt_count"] == 2
+        assert items[0]["best_score"] == 90.0
+        assert items[0]["latest_score"] in (60.0, 90.0)
+
+        # Another user cannot delete this quiz -> 404
+        del_other = client.delete(
+            f"/api/v1/quizzes/{quiz.id}",
+            headers={"Authorization": f"Bearer {token2}"},
+        )
+        assert del_other.status_code == 404
+
+        # Owner deletes successfully -> 204
+        del_owner = client.delete(
+            f"/api/v1/quizzes/{quiz.id}",
+            headers={"Authorization": f"Bearer {token1}"},
+        )
+        assert del_owner.status_code == 204
+        assert db_session.query(Quiz).filter(Quiz.id == quiz.id).first() is None
+

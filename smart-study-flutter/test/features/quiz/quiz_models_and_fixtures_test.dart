@@ -53,5 +53,30 @@ void main() {
       expect(citation.page, 42);
       expect(citation.excerpt, wrongItem.explanation);
     });
+
+    test('serializes difficulty and parses attempt stats on QuizModel', () {
+      const req = QuizGenerateRequest(
+        courseId: 'c1',
+        numQuestions: 10,
+        topic: 'OOP',
+        difficulty: QuizDifficulty.hard,
+      );
+      expect(req.toJson()['difficulty'], 'hard');
+
+      final quiz = QuizModel.fromJson(<String, dynamic>{
+        'id': 'q-stats',
+        'course_id': 'c1',
+        'title': 'Quiz: OOP',
+        'topic': 'OOP',
+        'created_at': '2026-12-25T10:00:00Z',
+        'questions': const <dynamic>[],
+        'attempt_count': 2,
+        'latest_score': 80.0,
+        'best_score': 90.0,
+      });
+      expect(quiz.attemptCount, 2);
+      expect(quiz.latestScore, 80.0);
+      expect(quiz.bestScore, 90.0);
+    });
   });
 }

@@ -109,6 +109,14 @@ class _StubQuizRepository implements QuizRepository {
     required List<QuizSubmitAnswer> answers,
   }) =>
       throw UnimplementedError();
+
+  @override
+  Future<Result<void>> deleteQuiz(String quizId) async =>
+      const Success<void>(null);
+
+  @override
+  Future<Result<void>> reindexDocument(String documentId) async =>
+      const Success<void>(null);
 }
 
 class _EmptyDashboardRepository implements DashboardRepository {

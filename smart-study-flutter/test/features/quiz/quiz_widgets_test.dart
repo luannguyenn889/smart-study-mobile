@@ -62,6 +62,9 @@ void main() {
     title: 'Quiz: Đa hình trong Java',
     topic: 'Polymorphism',
     createdAt: now,
+    attemptCount: 2,
+    latestScore: 80.0,
+    bestScore: 90.0,
     questions: const <QuizQuestionModel>[
       QuizQuestionModel(
         id: 'q-1',
@@ -182,6 +185,7 @@ void main() {
             onTopicChanged: (_) {},
             onGenerate: () {},
             onOpenQuiz: (_) {},
+            onDeleteQuiz: (_) {},
           ),
           brightness: brightness,
         ),
@@ -204,6 +208,59 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(historyCard, findsOneWidget);
+      expect(find.text('80% • 2 lần làm'), findsOneWidget);
+
+      final deleteBtn = find.byKey(const ValueKey('delete_quiz_quiz-1'));
+      expect(deleteBtn, findsOneWidget);
+      final deleteSize = tester.getSize(deleteBtn);
+      expect(deleteSize.width, greaterThanOrEqualTo(48));
+      expect(deleteSize.height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'QuizHubView shows generating progress card and difficulty chips ($mode)',
+        (tester) async {
+      setPhoneSize(tester);
+
+      await tester.pumpWidget(
+        _wrap(
+          QuizHubView(
+            uiState: QuizConfigUiState(
+              courses: <CourseModel>[sampleCourse],
+              documents: <DocumentModel>[sampleDoc],
+              quizzes: <QuizModel>[sampleQuiz],
+              selectedCourseId: sampleCourse.id,
+              numQuestions: 15,
+              difficulty: QuizDifficulty.hard,
+              isGenerating: true,
+            ),
+            onRefresh: () async {},
+            onPickCourseAndDocs: () {},
+            onNumQuestionsChanged: (_) {},
+            onTopicChanged: (_) {},
+            onDifficultyChanged: (_) {},
+            onGenerate: () {},
+            onOpenQuiz: (_) {},
+            onDeleteQuiz: (_) {},
+          ),
+          brightness: brightness,
+        ),
+      );
+      await tester.pump();
+
+      final progressCard =
+          find.byKey(const ValueKey('quiz_generating_progress_card'));
+      await tester.scrollUntilVisible(
+        progressCard,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(progressCard, findsOneWidget);
+      expect(
+        find.text('Đang trích xuất kiến thức & biên soạn 15 câu hỏi...'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
 

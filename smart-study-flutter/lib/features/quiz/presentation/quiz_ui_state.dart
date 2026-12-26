@@ -17,9 +17,13 @@ class QuizConfigUiState {
     this.selectedDocumentIds = const <String>[],
     this.numQuestions = 5,
     this.topic = '',
+    this.difficulty = QuizDifficulty.mixed,
     this.numQuestionsError,
     this.isGenerating = false,
     this.generateError,
+    this.historyCourseFilterId,
+    this.deletingQuizIds = const <String>{},
+    this.reindexingDocumentIds = const <String>{},
   });
 
   final bool isLoadingData;
@@ -31,9 +35,28 @@ class QuizConfigUiState {
   final List<String> selectedDocumentIds;
   final int numQuestions;
   final String topic;
+  final QuizDifficulty difficulty;
   final String? numQuestionsError;
   final bool isGenerating;
   final String? generateError;
+  final String? historyCourseFilterId;
+  final Set<String> deletingQuizIds;
+  final Set<String> reindexingDocumentIds;
+
+  CourseModel? courseById(String courseId) {
+    for (final course in courses) {
+      if (course.id == courseId) return course;
+    }
+    return null;
+  }
+
+  List<QuizModel> get filteredQuizzes {
+    final filterId = historyCourseFilterId;
+    if (filterId == null || filterId.isEmpty) return quizzes;
+    return quizzes
+        .where((q) => q.courseId == filterId)
+        .toList(growable: false);
+  }
 
   CourseModel? get selectedCourse {
     if (selectedCourseId == null) return null;
@@ -116,11 +139,16 @@ class QuizConfigUiState {
     List<String>? selectedDocumentIds,
     int? numQuestions,
     String? topic,
+    QuizDifficulty? difficulty,
     String? numQuestionsError,
     bool clearNumQuestionsError = false,
     bool? isGenerating,
     String? generateError,
     bool clearGenerateError = false,
+    String? historyCourseFilterId,
+    bool clearHistoryCourseFilterId = false,
+    Set<String>? deletingQuizIds,
+    Set<String>? reindexingDocumentIds,
   }) {
     return QuizConfigUiState(
       isLoadingData: isLoadingData ?? this.isLoadingData,
@@ -134,12 +162,19 @@ class QuizConfigUiState {
       selectedDocumentIds: selectedDocumentIds ?? this.selectedDocumentIds,
       numQuestions: numQuestions ?? this.numQuestions,
       topic: topic ?? this.topic,
+      difficulty: difficulty ?? this.difficulty,
       numQuestionsError: clearNumQuestionsError
           ? null
           : (numQuestionsError ?? this.numQuestionsError),
       isGenerating: isGenerating ?? this.isGenerating,
       generateError:
           clearGenerateError ? null : (generateError ?? this.generateError),
+      historyCourseFilterId: clearHistoryCourseFilterId
+          ? null
+          : (historyCourseFilterId ?? this.historyCourseFilterId),
+      deletingQuizIds: deletingQuizIds ?? this.deletingQuizIds,
+      reindexingDocumentIds:
+          reindexingDocumentIds ?? this.reindexingDocumentIds,
     );
   }
 }
