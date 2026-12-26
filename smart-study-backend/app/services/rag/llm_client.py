@@ -114,6 +114,7 @@ class LLMClient:
         model_override: str | None = None,
         max_output_tokens: int | None = None,
         disable_thinking: bool = False,
+        response_mime_type: str | None = None,
     ) -> str:
         provider = self.settings.llm_provider.lower().strip()
         if provider == "gemini":
@@ -123,6 +124,7 @@ class LLMClient:
                 model_override=model_override,
                 max_output_tokens=max_output_tokens,
                 disable_thinking=disable_thinking,
+                response_mime_type=response_mime_type,
             )
         if provider == "ollama":
             return await self._call_ollama(
@@ -146,12 +148,15 @@ class LLMClient:
         *,
         max_output_tokens: int | None = None,
         disable_thinking: bool = False,
+        response_mime_type: str | None = None,
     ) -> str:
         generation_config: dict[str, object] = {"temperature": 0.2}
         if max_output_tokens is not None:
             generation_config["maxOutputTokens"] = max_output_tokens
         if disable_thinking and "2.5-flash" in model.lower():
             generation_config["thinkingConfig"] = {"thinkingBudget": 0}
+        if response_mime_type:
+            generation_config["responseMimeType"] = response_mime_type
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
@@ -187,6 +192,7 @@ class LLMClient:
         model_override: str | None = None,
         max_output_tokens: int | None = None,
         disable_thinking: bool = False,
+        response_mime_type: str | None = None,
     ) -> str:
         if not self.settings.allowed_gemini_api_keys:
             raise LLMError("GEMINI_API_KEY is not configured")
@@ -201,6 +207,7 @@ class LLMClient:
                 user_prompt,
                 max_output_tokens=max_output_tokens,
                 disable_thinking=disable_thinking,
+                response_mime_type=response_mime_type,
             )
         except LLMError as exc:
             should_fallback = (
@@ -221,6 +228,7 @@ class LLMClient:
                 user_prompt,
                 max_output_tokens=max_output_tokens,
                 disable_thinking=disable_thinking,
+                response_mime_type=response_mime_type,
             )
 
     async def _call_ollama(

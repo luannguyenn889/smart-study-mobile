@@ -1,5 +1,9 @@
 from datetime import datetime
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
+
+
+QuizDifficulty = Literal["easy", "medium", "hard", "mixed"]
 
 
 class QuizGenerateRequest(BaseModel):
@@ -7,6 +11,7 @@ class QuizGenerateRequest(BaseModel):
     document_ids: list[str] | None = None
     topic: str | None = None
     num_questions: int = Field(default=5, ge=1, le=20)
+    difficulty: QuizDifficulty = "mixed"
 
 
 class QuestionPublicResponse(BaseModel):
@@ -27,6 +32,9 @@ class QuizResponse(BaseModel):
     topic: str | None
     created_at: datetime
     questions: list[QuestionPublicResponse]
+    attempt_count: int = 0
+    latest_score: float | None = None
+    best_score: float | None = None
 
 
 class QuizSubmitAnswer(BaseModel):
