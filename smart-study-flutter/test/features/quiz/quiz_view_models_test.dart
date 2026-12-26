@@ -117,6 +117,23 @@ class _FakeQuizRepository implements QuizRepository {
     lastSubmittedAnswers = answers;
     return submitResult!;
   }
+
+  Result<void> deleteResult = const Success<void>(null);
+  Result<void> reindexResult = const Success<void>(null);
+  String? lastDeletedQuizId;
+  String? lastReindexedDocId;
+
+  @override
+  Future<Result<void>> deleteQuiz(String quizId) async {
+    lastDeletedQuizId = quizId;
+    return deleteResult;
+  }
+
+  @override
+  Future<Result<void>> reindexDocument(String documentId) async {
+    lastReindexedDocId = documentId;
+    return reindexResult;
+  }
 }
 
 QuizModel _makeQuiz({int count = 2}) {

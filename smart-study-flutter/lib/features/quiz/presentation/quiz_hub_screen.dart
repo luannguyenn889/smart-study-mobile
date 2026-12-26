@@ -6,11 +6,29 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/designsystem/designsystem.dart';
 import '../../../core/widgets/ai/ai_widgets.dart';
+import '../../courses/data/course_model.dart';
 import '../data/quiz_models.dart';
 import '../navigation/quiz_routes.dart';
 import 'quiz_config_view_model.dart';
 import 'quiz_events.dart';
 import 'quiz_ui_state.dart';
+
+Color _resolveCourseColor(String? hex, Color fallback) {
+  if (hex == null || hex.trim().isEmpty) return fallback;
+  final cleaned = hex.trim().replaceFirst('#', '');
+  if (cleaned.length != 6 && cleaned.length != 8) return fallback;
+  final parsed = int.tryParse(cleaned, radix: 16);
+  if (parsed == null) return fallback;
+  if (cleaned.length == 6) {
+    return Color.fromARGB(
+      255,
+      (parsed >> 16) & 255,
+      (parsed >> 8) & 255,
+      parsed & 255,
+    );
+  }
+  return Color(parsed);
+}
 
 class QuizHubScreen extends ConsumerStatefulWidget {
   const QuizHubScreen({
@@ -82,7 +100,10 @@ class _QuizHubScreenState extends ConsumerState<QuizHubScreen> {
     if (!mounted) return;
     switch (event) {
       case NavigateToQuizPlay(:final quiz):
-        context.push(QuizRoutes.playPath(quiz.id), extra: quiz);
+        context.push(QuizRoutes.playPath(quiz.id), extra: quiz).then((_) {
+          if (!mounted) return;
+          ref.read(quizConfigViewModelProvider.notifier).refresh();
+        });
       case ShowQuizConfigMessage(:final message, :final isError):
         final colorScheme = Theme.of(context).colorScheme;
         ScaffoldMessenger.of(context)
@@ -97,16 +118,51 @@ class _QuizHubScreenState extends ConsumerState<QuizHubScreen> {
   }
 
   Future<void> _openPicker(QuizConfigUiState uiState) async {
+    final vm = ref.read(quizConfigViewModelProvider.notifier);
     final selection = await showCourseDocumentPickerSheet(
       context,
       courses: uiState.selectableCourses,
       documents: uiState.selectableDocuments,
       initialCourseId: uiState.selectedCourseId,
       initialDocumentIds: uiState.selectedDocumentIds,
+      reindexingDocumentIds: uiState.reindexingDocumentIds,
+      onReindexDocument: vm.reindexDocument,
       title: 'Chọn môn & tài liệu tạo Quiz',
     );
     if (selection != null && mounted) {
-      ref.read(quizConfigViewModelProvider.notifier).updateSelection(selection);
+      vm.updateSelection(selection);
+    }
+  }
+
+  Future<void> _confirmDeleteQuiz(QuizModel quiz) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final colorScheme = Theme.of(dialogContext).colorScheme;
+        return AlertDialog(
+          title: const Text('Xóa bài trắc nghiệm?'),
+          content: Text(
+            'Bạn có chắc muốn xóa "${quiz.title}"? Toàn bộ câu hỏi và lịch sử điểm của bài này sẽ bị xóa vĩnh viễn.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Giữ lại'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: colorScheme.error,
+                foregroundColor: colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Xóa bài trắc nghiệm'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed == true && mounted) {
+      await ref.read(quizConfigViewModelProvider.notifier).deleteQuiz(quiz);
     }
   }
 
@@ -122,8 +178,11 @@ class _QuizHubScreenState extends ConsumerState<QuizHubScreen> {
       onPickCourseAndDocs: () => _openPicker(uiState),
       onNumQuestionsChanged: vm.setNumQuestions,
       onTopicChanged: vm.setTopic,
+      onDifficultyChanged: vm.setDifficulty,
       onGenerate: vm.generateQuiz,
+      onHistoryCourseFilterChanged: vm.setHistoryCourseFilter,
       onOpenQuiz: vm.openExistingQuiz,
+      onDeleteQuiz: _confirmDeleteQuiz,
     );
   }
 }
@@ -137,6 +196,9 @@ class QuizHubView extends StatelessWidget {
     required this.onTopicChanged,
     required this.onGenerate,
     required this.onOpenQuiz,
+    this.onDifficultyChanged,
+    this.onHistoryCourseFilterChanged,
+    this.onDeleteQuiz,
     this.topicController,
     super.key,
   });
@@ -146,8 +208,11 @@ class QuizHubView extends StatelessWidget {
   final VoidCallback onPickCourseAndDocs;
   final ValueChanged<int> onNumQuestionsChanged;
   final ValueChanged<String> onTopicChanged;
+  final ValueChanged<QuizDifficulty>? onDifficultyChanged;
   final VoidCallback onGenerate;
+  final ValueChanged<String?>? onHistoryCourseFilterChanged;
   final ValueChanged<QuizModel> onOpenQuiz;
+  final ValueChanged<QuizModel>? onDeleteQuiz;
   final TextEditingController? topicController;
 
   @override
@@ -158,18 +223,14 @@ class QuizHubView extends StatelessWidget {
         subtitle: 'Luyện tập trắc nghiệm',
         actions: <Widget>[
           IconButton(
-            tooltip: 'Tải lại',
-            constraints: const BoxConstraints(
-              minWidth: AppSpacing.minTouchTarget,
-              minHeight: AppSpacing.minTouchTarget,
-            ),
+            tooltip: 'Làm mới',
             onPressed: uiState.isLoadingData ? null : onRefresh,
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
-      resizeToAvoidBottomInset: true,
       body: SafeArea(
+        top: false,
         child: _buildBody(context),
       ),
     );
@@ -204,30 +265,68 @@ class QuizHubView extends StatelessWidget {
     }
 
     final viewInsets = MediaQuery.viewInsetsOf(context);
+    final filteredQuizzes = uiState.filteredQuizzes;
+    final hasHistoryItems = filteredQuizzes.isNotEmpty;
+    final itemCount = 2 + (hasHistoryItems ? filteredQuizzes.length : 1);
+
     return RefreshIndicator(
       onRefresh: onRefresh,
-      child: ListView(
+      child: ListView.builder(
         padding: EdgeInsets.fromLTRB(
           AppSpacing.lg,
           AppSpacing.lg,
           AppSpacing.lg,
           AppSpacing.listBottomPadding + viewInsets.bottom * 0.2,
         ),
-        children: <Widget>[
-          _QuizConfigCard(
-            uiState: uiState,
-            topicController: topicController,
-            onPickCourseAndDocs: onPickCourseAndDocs,
-            onNumQuestionsChanged: onNumQuestionsChanged,
-            onTopicChanged: onTopicChanged,
-            onGenerate: onGenerate,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          _QuizHistorySection(
-            quizzes: uiState.quizzes,
-            onOpenQuiz: onOpenQuiz,
-          ),
-        ],
+        itemCount: itemCount,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+              child: _QuizConfigCard(
+                uiState: uiState,
+                topicController: topicController,
+                onPickCourseAndDocs: onPickCourseAndDocs,
+                onNumQuestionsChanged: onNumQuestionsChanged,
+                onTopicChanged: onTopicChanged,
+                onDifficultyChanged: onDifficultyChanged,
+                onGenerate: onGenerate,
+              ),
+            );
+          }
+
+          if (index == 1) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: _QuizHistoryHeader(
+                courses: uiState.courses,
+                selectedFilterCourseId: uiState.historyCourseFilterId,
+                onFilterChanged: onHistoryCourseFilterChanged,
+              ),
+            );
+          }
+
+          if (!hasHistoryItems) {
+            return _EmptyHistoryCard(
+              isFiltered: uiState.historyCourseFilterId != null,
+            );
+          }
+
+          final quiz = filteredQuizzes[index - 2];
+          final course = uiState.courseById(quiz.courseId);
+          final isDeleting = uiState.deletingQuizIds.contains(quiz.id);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: _QuizHistoryItemCard(
+              key: ValueKey(quiz.id),
+              quiz: quiz,
+              course: course,
+              isDeleting: isDeleting,
+              onOpen: () => onOpenQuiz(quiz),
+              onDelete: onDeleteQuiz == null ? null : () => onDeleteQuiz!(quiz),
+            ),
+          );
+        },
       ),
     );
   }
@@ -240,6 +339,7 @@ class _QuizConfigCard extends StatelessWidget {
     required this.onNumQuestionsChanged,
     required this.onTopicChanged,
     required this.onGenerate,
+    this.onDifficultyChanged,
     this.topicController,
   });
 
@@ -247,6 +347,7 @@ class _QuizConfigCard extends StatelessWidget {
   final VoidCallback onPickCourseAndDocs;
   final ValueChanged<int> onNumQuestionsChanged;
   final ValueChanged<String> onTopicChanged;
+  final ValueChanged<QuizDifficulty>? onDifficultyChanged;
   final VoidCallback onGenerate;
   final TextEditingController? topicController;
 
@@ -324,7 +425,10 @@ class _QuizConfigCard extends StatelessWidget {
                   minHeight: AppSpacing.minTouchTarget,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.md,
+                  ),
                   child: Row(
                     children: <Widget>[
                       Icon(
@@ -383,13 +487,11 @@ class _QuizConfigCard extends StatelessWidget {
             children: <Widget>[
               for (final preset in _presetCounts)
                 ChoiceChip(
-                  key: ValueKey('quiz_count_chip_$preset'),
                   label: Text('$preset câu'),
                   selected: uiState.numQuestions == preset,
                   onSelected: uiState.isGenerating
                       ? null
                       : (_) => onNumQuestionsChanged(preset),
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
                 ),
               Container(
                 decoration: BoxDecoration(
@@ -409,7 +511,8 @@ class _QuizConfigCard extends StatelessWidget {
                       onPressed: uiState.isGenerating ||
                               uiState.numQuestions <= 1
                           ? null
-                          : () => onNumQuestionsChanged(uiState.numQuestions - 1),
+                          : () =>
+                              onNumQuestionsChanged(uiState.numQuestions - 1),
                       icon: const Icon(Icons.remove_rounded),
                     ),
                     Padding(
@@ -419,7 +522,7 @@ class _QuizConfigCard extends StatelessWidget {
                       child: Text(
                         '${uiState.numQuestions}',
                         key: const ValueKey('quiz_count_value'),
-                        style: textTheme.titleMedium?.copyWith(
+                        style: textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -434,7 +537,8 @@ class _QuizConfigCard extends StatelessWidget {
                       onPressed: uiState.isGenerating ||
                               uiState.numQuestions >= 20
                           ? null
-                          : () => onNumQuestionsChanged(uiState.numQuestions + 1),
+                          : () =>
+                              onNumQuestionsChanged(uiState.numQuestions + 1),
                       icon: const Icon(Icons.add_rounded),
                     ),
                   ],
@@ -446,27 +550,46 @@ class _QuizConfigCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             Text(
               uiState.numQuestionsError!,
-              style: textTheme.labelSmall?.copyWith(
-                color: semantic.onErrorContainer,
-              ),
+              style: textTheme.labelSmall?.copyWith(color: colorScheme.error),
             ),
           ],
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            'Mức độ câu hỏi',
+            style: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: <Widget>[
+              for (final diff in QuizDifficulty.values)
+                ChoiceChip(
+                  key: ValueKey('quiz_difficulty_${diff.apiValue}'),
+                  label: Text(diff.label),
+                  selected: uiState.difficulty == diff,
+                  onSelected: uiState.isGenerating || onDifficultyChanged == null
+                      ? null
+                      : (_) => onDifficultyChanged!(diff),
+                ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.lg),
           TextField(
             key: const ValueKey('quiz_topic_field'),
             controller: topicController,
             enabled: !uiState.isGenerating,
             onChanged: onTopicChanged,
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               labelText: 'Chủ đề (tùy chọn)',
-              hintText: 'Ví dụ: Tính đa hình, Deadlock...',
-              prefixIcon: const Icon(Icons.topic_outlined),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
+              hintText: 'VD: Chương 3, Cây nhị phân, Con trỏ...',
+              prefixIcon: Icon(Icons.topic_outlined),
             ),
           ),
+          if (uiState.isGenerating) ...<Widget>[
+            const SizedBox(height: AppSpacing.md),
+            _GeneratingProgressCard(numQuestions: uiState.numQuestions),
+          ],
           if (uiState.generateError != null) ...<Widget>[
             const SizedBox(height: AppSpacing.md),
             Container(
@@ -484,7 +607,7 @@ class _QuizConfigCard extends StatelessWidget {
                     children: <Widget>[
                       Icon(
                         Icons.error_outline_rounded,
-                        size: AppIconSize.sm,
+                        size: AppIconSize.md,
                         color: semantic.onErrorContainer,
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -534,14 +657,76 @@ class _QuizConfigCard extends StatelessWidget {
   }
 }
 
-class _QuizHistorySection extends StatelessWidget {
-  const _QuizHistorySection({
-    required this.quizzes,
-    required this.onOpenQuiz,
+class _GeneratingProgressCard extends StatelessWidget {
+  const _GeneratingProgressCard({required this.numQuestions});
+
+  final int numQuestions;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      key: const ValueKey('quiz_generating_progress_card'),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colorScheme.primaryContainer.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(
+          color: colorScheme.primary.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                Icons.auto_awesome_rounded,
+                size: AppIconSize.md,
+                color: colorScheme.primary,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Đang trích xuất kiến thức & biên soạn $numQuestions câu hỏi...',
+                  style: textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            child: const LinearProgressIndicator(minHeight: 6),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Quá trình này có thể mất 10–25 giây với bộ câu hỏi dài.',
+            style: textTheme.labelSmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuizHistoryHeader extends StatelessWidget {
+  const _QuizHistoryHeader({
+    required this.courses,
+    required this.selectedFilterCourseId,
+    required this.onFilterChanged,
   });
 
-  final List<QuizModel> quizzes;
-  final ValueChanged<QuizModel> onOpenQuiz;
+  final List<CourseModel> courses;
+  final String? selectedFilterCourseId;
+  final ValueChanged<String?>? onFilterChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -555,92 +740,248 @@ class _QuizHistorySection extends StatelessWidget {
           'Bài trắc nghiệm đã tạo',
           style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
-        const SizedBox(height: AppSpacing.md),
-        if (quizzes.isEmpty)
-          SmartStudyCard(
-            child: Column(
+        if (courses.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
               children: <Widget>[
-                Icon(
-                  Icons.history_edu_rounded,
-                  size: AppIconSize.lg,
-                  color: colorScheme.onSurfaceVariant,
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                  child: FilterChip(
+                    key: const ValueKey('quiz_history_filter_all'),
+                    label: const Text('Tất cả'),
+                    selected: selectedFilterCourseId == null,
+                    onSelected: onFilterChanged == null
+                        ? null
+                        : (_) => onFilterChanged!(null),
+                  ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                for (final course in courses)
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.sm),
+                    child: FilterChip(
+                      key: ValueKey('quiz_history_filter_${course.id}'),
+                      avatar: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: _resolveCourseColor(
+                            course.colorHex,
+                            colorScheme.primary,
+                          ),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      label: Text(course.name),
+                      selected: selectedFilterCourseId == course.id,
+                      onSelected: onFilterChanged == null
+                          ? null
+                          : (_) => onFilterChanged!(
+                                selectedFilterCourseId == course.id
+                                    ? null
+                                    : course.id,
+                              ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _EmptyHistoryCard extends StatelessWidget {
+  const _EmptyHistoryCard({required this.isFiltered});
+
+  final bool isFiltered;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return SmartStudyCard(
+      child: Column(
+        children: <Widget>[
+          Icon(
+            Icons.history_edu_rounded,
+            size: AppIconSize.lg,
+            color: colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            isFiltered
+                ? 'Chưa có bài trắc nghiệm cho môn này'
+                : 'Chưa có bài trắc nghiệm nào',
+            style: textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            isFiltered
+                ? 'Chọn môn khác hoặc tạo bài mới ở khung phía trên.'
+                : 'Tạo bài đầu tiên ở khung phía trên để bắt đầu ôn tập.',
+            textAlign: TextAlign.center,
+            style: textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuizHistoryItemCard extends StatelessWidget {
+  const _QuizHistoryItemCard({
+    required this.quiz,
+    required this.course,
+    required this.isDeleting,
+    required this.onOpen,
+    this.onDelete,
+    super.key,
+  });
+
+  final QuizModel quiz;
+  final CourseModel? course;
+  final bool isDeleting;
+  final VoidCallback onOpen;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final semantic = SmartStudySemanticColors.of(context);
+    final accentColor = _resolveCourseColor(
+      course?.colorHex,
+      colorScheme.primary,
+    );
+
+    final scoreLabel = quiz.attemptCount > 0
+        ? '${(quiz.latestScore ?? quiz.bestScore ?? 0).round()}% • ${quiz.attemptCount} lần làm'
+        : 'Chưa làm';
+
+    return SmartStudyCard(
+      onTap: isDeleting ? null : onOpen,
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Icon(
+              Icons.quiz_rounded,
+              color: accentColor,
+              size: AppIconSize.md,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
                 Text(
-                  'Chưa có bài trắc nghiệm nào',
+                  quiz.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    if (course != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        child: Text(
+                          course!.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: accentColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    Text(
+                      '${quiz.questions.length} câu hỏi'
+                      '${quiz.topic != null && quiz.topic!.isNotEmpty ? ' • ${quiz.topic}' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'Tạo bài đầu tiên ở khung phía trên để bắt đầu ôn tập.',
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                  scoreLabel,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: quiz.attemptCount > 0
+                        ? semantic.onSuccessContainer
+                        : colorScheme.onSurfaceVariant,
+                    fontWeight: quiz.attemptCount > 0
+                        ? FontWeight.w600
+                        : FontWeight.w400,
                   ),
                 ),
               ],
             ),
-          )
-        else
-          for (final quiz in quizzes) ...<Widget>[
-            SmartStudyCard(
-              key: ValueKey(quiz.id),
-              onTap: () => onOpenQuiz(quiz),
-              child: Row(
-                children: <Widget>[
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                    ),
-                    child: Icon(
-                      Icons.quiz_rounded,
-                      color: colorScheme.primary,
-                      size: AppIconSize.md,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          quiz.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          '${quiz.questions.length} câu hỏi'
-                          '${quiz.topic != null && quiz.topic!.isNotEmpty ? ' • ${quiz.topic}' : ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 16,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ],
+          ),
+          if (onDelete != null)
+            IconButton(
+              key: ValueKey('delete_quiz_${quiz.id}'),
+              tooltip: 'Xóa bài trắc nghiệm',
+              constraints: const BoxConstraints(
+                minWidth: AppSpacing.minTouchTarget,
+                minHeight: AppSpacing.minTouchTarget,
               ),
+              onPressed: isDeleting ? null : onDelete,
+              icon: isDeleting
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colorScheme.error,
+                      ),
+                    )
+                  : Icon(
+                      Icons.delete_outline_rounded,
+                      size: AppIconSize.md,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+            )
+          else ...<Widget>[
+            const SizedBox(width: AppSpacing.sm),
+            Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 16,
+              color: colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(height: AppSpacing.md),
           ],
-      ],
+        ],
+      ),
     );
   }
 }

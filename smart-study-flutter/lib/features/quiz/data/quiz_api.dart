@@ -7,10 +7,13 @@ class QuizApi {
 
   final Dio _dio;
 
+  static const Duration _generateReceiveTimeout = Duration(seconds: 90);
+
   Future<QuizModel> generateQuiz(QuizGenerateRequest request) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/quizzes/generate',
       data: request.toJson(),
+      options: Options(receiveTimeout: _generateReceiveTimeout),
     );
     return QuizModel.fromJson(response.data!);
   }
@@ -44,5 +47,13 @@ class QuizApi {
       },
     );
     return QuizSubmitResultModel.fromJson(response.data!);
+  }
+
+  Future<void> deleteQuiz(String quizId) async {
+    await _dio.delete<void>('/quizzes/$quizId');
+  }
+
+  Future<void> reindexDocument(String documentId) async {
+    await _dio.post<void>('/documents/$documentId/reindex');
   }
 }

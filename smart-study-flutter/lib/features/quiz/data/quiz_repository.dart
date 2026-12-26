@@ -15,6 +15,8 @@ abstract interface class QuizRepository {
     required String quizId,
     required List<QuizSubmitAnswer> answers,
   });
+  Future<Result<void>> deleteQuiz(String quizId);
+  Future<Result<void>> reindexDocument(String documentId);
 }
 
 class QuizRepositoryImpl implements QuizRepository {
@@ -101,6 +103,39 @@ class QuizRepositoryImpl implements QuizRepository {
     } catch (_) {
       return const Failure<QuizSubmitResultModel>(
         UnknownError(message: 'Không thể nộp bài. Vui lòng thử lại.'),
+      );
+    }
+  }
+
+  @override
+  Future<Result<void>> deleteQuiz(String quizId) async {
+    try {
+      await _api.deleteQuiz(quizId);
+      return const Success<void>(null);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) {
+        return const Failure<void>(
+          NotFoundError(message: 'Bài trắc nghiệm không tồn tại hoặc đã bị xóa.'),
+        );
+      }
+      return Failure<void>(AppError.fromDioException(e));
+    } catch (_) {
+      return const Failure<void>(
+        UnknownError(message: 'Không thể xóa bài trắc nghiệm. Vui lòng thử lại.'),
+      );
+    }
+  }
+
+  @override
+  Future<Result<void>> reindexDocument(String documentId) async {
+    try {
+      await _api.reindexDocument(documentId);
+      return const Success<void>(null);
+    } on DioException catch (e) {
+      return Failure<void>(AppError.fromDioException(e));
+    } catch (_) {
+      return const Failure<void>(
+        UnknownError(message: 'Không thể phân tích lại tài liệu. Vui lòng thử lại.'),
       );
     }
   }

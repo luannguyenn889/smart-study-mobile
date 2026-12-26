@@ -230,6 +230,20 @@ class QuizConfigViewModel extends AutoDisposeNotifier<QuizConfigUiState> {
     );
   }
 
+  void setDifficulty(QuizDifficulty value) {
+    state = state.copyWith(
+      difficulty: value,
+      clearGenerateError: true,
+    );
+  }
+
+  void setHistoryCourseFilter(String? courseId) {
+    state = state.copyWith(
+      historyCourseFilterId: courseId,
+      clearHistoryCourseFilterId: courseId == null || courseId.isEmpty,
+    );
+  }
+
   Future<void> generateQuiz() async {
     if (state.isGenerating) return;
 
@@ -272,6 +286,7 @@ class QuizConfigViewModel extends AutoDisposeNotifier<QuizConfigUiState> {
                 : state.selectedDocumentIds,
             topic: trimmedTopic.isEmpty ? null : trimmedTopic,
             numQuestions: state.numQuestions,
+            difficulty: state.difficulty,
           ),
         );
 
@@ -300,6 +315,75 @@ class QuizConfigViewModel extends AutoDisposeNotifier<QuizConfigUiState> {
 
   void openExistingQuiz(QuizModel quiz) {
     _events.emit(NavigateToQuizPlay(quiz));
+  }
+
+  Future<void> deleteQuiz(QuizModel quiz) async {
+    if (state.deletingQuizIds.contains(quiz.id)) return;
+    final genAtStart = ref.read(sessionControllerProvider).sessionGeneration;
+    state = state.copyWith(
+      deletingQuizIds: <String>{...state.deletingQuizIds, quiz.id},
+    );
+
+    final result = await ref.read(quizRepositoryProvider).deleteQuiz(quiz.id);
+
+    if (ref.read(sessionControllerProvider).sessionGeneration != genAtStart) {
+      return;
+    }
+
+    final nextDeleting = <String>{...state.deletingQuizIds}..remove(quiz.id);
+    switch (result) {
+      case Success<void>():
+        state = state.copyWith(
+          deletingQuizIds: nextDeleting,
+          quizzes: state.quizzes
+              .where((item) => item.id != quiz.id)
+              .toList(growable: false),
+        );
+        _events.emit(
+          const ShowQuizConfigMessage(message: 'Đã xóa bài trắc nghiệm.'),
+        );
+      case Failure<void>(:final error):
+        state = state.copyWith(deletingQuizIds: nextDeleting);
+        _events.emit(
+          ShowQuizConfigMessage(message: error.message, isError: true),
+        );
+    }
+  }
+
+  Future<void> reindexDocument(SelectableDocument document) async {
+    if (state.reindexingDocumentIds.contains(document.id)) return;
+    final genAtStart = ref.read(sessionControllerProvider).sessionGeneration;
+    state = state.copyWith(
+      reindexingDocumentIds: <String>{
+        ...state.reindexingDocumentIds,
+        document.id,
+      },
+    );
+
+    final result =
+        await ref.read(quizRepositoryProvider).reindexDocument(document.id);
+
+    if (ref.read(sessionControllerProvider).sessionGeneration != genAtStart) {
+      return;
+    }
+
+    final nextReindexing = <String>{...state.reindexingDocumentIds}
+      ..remove(document.id);
+    state = state.copyWith(reindexingDocumentIds: nextReindexing);
+
+    switch (result) {
+      case Success<void>():
+        _events.emit(
+          ShowQuizConfigMessage(
+            message: 'Đã gửi yêu cầu phân tích lại "${document.filename}".',
+          ),
+        );
+        await refresh();
+      case Failure<void>(:final error):
+        _events.emit(
+          ShowQuizConfigMessage(message: error.message, isError: true),
+        );
+    }
   }
 
   String? _resolveCourseId({

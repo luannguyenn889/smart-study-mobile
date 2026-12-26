@@ -2,6 +2,17 @@ import 'package:flutter/foundation.dart';
 
 import '../../tutor/data/models/citation_item.dart';
 
+enum QuizDifficulty {
+  mixed('mixed', 'Hỗn hợp'),
+  easy('easy', 'Dễ'),
+  medium('medium', 'Trung bình'),
+  hard('hard', 'Khó');
+
+  const QuizDifficulty(this.apiValue, this.label);
+  final String apiValue;
+  final String label;
+}
+
 @immutable
 class QuizGenerateRequest {
   const QuizGenerateRequest({
@@ -9,12 +20,14 @@ class QuizGenerateRequest {
     required this.numQuestions,
     this.documentIds,
     this.topic,
+    this.difficulty = QuizDifficulty.mixed,
   });
 
   final String courseId;
   final List<String>? documentIds;
   final String? topic;
   final int numQuestions;
+  final QuizDifficulty difficulty;
 
   Map<String, dynamic> toJson() {
     final trimmedTopic = topic?.trim();
@@ -25,6 +38,7 @@ class QuizGenerateRequest {
       if (trimmedTopic != null && trimmedTopic.isNotEmpty)
         'topic': trimmedTopic,
       'num_questions': numQuestions,
+      'difficulty': difficulty.apiValue,
     };
   }
 }
@@ -85,6 +99,9 @@ class QuizModel {
     required this.createdAt,
     required this.questions,
     this.topic,
+    this.attemptCount = 0,
+    this.latestScore,
+    this.bestScore,
   });
 
   final String id;
@@ -93,6 +110,9 @@ class QuizModel {
   final String? topic;
   final DateTime createdAt;
   final List<QuizQuestionModel> questions;
+  final int attemptCount;
+  final double? latestScore;
+  final double? bestScore;
 
   factory QuizModel.fromJson(Map<String, dynamic> json) {
     final rawQuestions =
@@ -108,6 +128,9 @@ class QuizModel {
             (item) => QuizQuestionModel.fromJson(item as Map<String, dynamic>),
           )
           .toList(growable: false),
+      attemptCount: (json['attempt_count'] as num?)?.toInt() ?? 0,
+      latestScore: (json['latest_score'] as num?)?.toDouble(),
+      bestScore: (json['best_score'] as num?)?.toDouble(),
     );
   }
 
@@ -119,6 +142,9 @@ class QuizModel {
       'topic': topic,
       'created_at': createdAt.toUtc().toIso8601String(),
       'questions': questions.map((q) => q.toJson()).toList(growable: false),
+      'attempt_count': attemptCount,
+      'latest_score': latestScore,
+      'best_score': bestScore,
     };
   }
 
@@ -131,6 +157,9 @@ class QuizModel {
             other.title == title &&
             other.topic == topic &&
             other.createdAt == createdAt &&
+            other.attemptCount == attemptCount &&
+            other.latestScore == latestScore &&
+            other.bestScore == bestScore &&
             listEquals(other.questions, questions));
   }
 
@@ -141,6 +170,9 @@ class QuizModel {
         title,
         topic,
         createdAt,
+        attemptCount,
+        latestScore,
+        bestScore,
         Object.hashAll(questions),
       );
 }
