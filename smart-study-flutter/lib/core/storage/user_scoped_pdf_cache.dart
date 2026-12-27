@@ -32,6 +32,15 @@ class UserScopedPdfCache {
     );
   }
 
+  Future<File> pageFileFor({
+    required String userId,
+    required String documentId,
+    required int page,
+  }) async {
+    final fullFile = await fileFor(userId: userId, documentId: documentId);
+    return File('${fullFile.path}.page_$page.pdf');
+  }
+
   Future<void> clearUserCache(String userId) async {
     final directory = await _temporaryDirectoryProvider();
     final userDirectory = Directory(

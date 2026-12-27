@@ -8,6 +8,7 @@ import 'package:pdfrx/pdfrx.dart';
 import '../../../core/designsystem/designsystem.dart';
 import '../../quiz/navigation/quiz_routes.dart';
 import '../../tutor/navigation/tutor_routes.dart';
+import 'pdf_highlight_helper.dart';
 import 'pdf_reader_view_model.dart';
 
 class PdfReaderScreen extends ConsumerStatefulWidget {
@@ -15,12 +16,14 @@ class PdfReaderScreen extends ConsumerStatefulWidget {
     required this.documentId,
     this.initialPage = 1,
     this.excerpt,
+    this.chunkId,
     super.key,
   });
 
   final String documentId;
   final int initialPage;
   final String? excerpt;
+  final String? chunkId;
 
   @override
   ConsumerState<PdfReaderScreen> createState() => _PdfReaderScreenState();
@@ -30,6 +33,11 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
   late final PdfViewerController _controller;
   late final PdfReaderRequest _request;
 
+  List<PdfTextSearchResult> _highlightResults = const <PdfTextSearchResult>[];
+  int _highlightTargetPage = 1;
+  String? _activeHighlightKey;
+  int _highlightGeneration = 0;
+
   @override
   void initState() {
     super.initState();
@@ -38,7 +46,92 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
       documentId: widget.documentId,
       page: widget.initialPage,
       excerpt: widget.excerpt,
+      chunkId: widget.chunkId,
     );
+  }
+
+  Future<void> _highlightExcerptOnPage(
+    PdfDocument document,
+    PdfViewerController controller, {
+    required int targetPage,
+    required String? excerpt,
+    required String documentKey,
+  }) async {
+    if (excerpt == null || excerpt.trim().isEmpty) return;
+    if (targetPage < 1 || targetPage > document.pages.length) return;
+
+    final nextKey = '$documentKey:$targetPage';
+    if (_activeHighlightKey == nextKey && _highlightResults.isNotEmpty) {
+      return;
+    }
+    _activeHighlightKey = nextKey;
+    final generation = ++_highlightGeneration;
+    _highlightResults = const <PdfTextSearchResult>[];
+    _highlightTargetPage = targetPage;
+
+    try {
+      final page = document.pages[targetPage - 1];
+      final loadedPage = page.isLoaded ? page : await page.waitForLoaded();
+      if (!mounted ||
+          generation != _highlightGeneration ||
+          loadedPage == null) {
+        return;
+      }
+
+      final pageText = await PdfPageTextCache.forDocument(
+        document,
+      ).load(loadedPage);
+      if (!mounted || generation != _highlightGeneration) {
+        return;
+      }
+
+      final spans = findPdfHighlightSpans(pageText.fullText, excerpt);
+      if (spans.isEmpty) return;
+
+      final results = spans
+          .map(
+            (span) => PdfTextSearchResult.fromRange(
+              PdfPageTextRange(
+                pageText: pageText,
+                start: span.start,
+                end: span.end,
+              ),
+              contextLength: 0,
+            ),
+          )
+          .toList(growable: false);
+
+      _highlightResults = results;
+      _highlightTargetPage = targetPage;
+      controller.invalidate();
+
+      if (controller.isReady) {
+        await controller.ensureVisible(
+          controller.calcRectForRectInsidePage(
+            pageNumber: targetPage,
+            rect: results.first.bounds,
+          ),
+          margin: 50,
+        );
+      }
+    } catch (_) {
+      // Fall back gracefully to _CitationBanner if text extraction fails.
+    }
+  }
+
+  void _paintHighlights(Canvas canvas, Rect pageRect, PdfPage page) {
+    if (page.pageNumber != _highlightTargetPage || _highlightResults.isEmpty) {
+      return;
+    }
+    final paint = Paint()..color = Colors.amber.withValues(alpha: 0.42);
+    for (final result in _highlightResults) {
+      for (final pdfRect in result.rects) {
+        final rect = pdfRect
+            .toRect(page: page, scaledPageSize: pageRect.size)
+            .translate(pageRect.left, pageRect.top);
+        canvas.drawRect(rect, paint);
+      }
+    }
   }
 
   @override
@@ -70,13 +163,33 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                 _PageControls(
                   currentPage: state.currentPage,
                   totalPages: state.totalPages,
-                  onFirst: () => _goToPage(viewModel, 1),
-                  onPrevious: () => _goToPage(viewModel, state.currentPage - 1),
-                  onNext: () => _goToPage(viewModel, state.currentPage + 1),
-                  onLast: () => _goToPage(viewModel, state.totalPages),
+                  onFirst: () => _goToPage(viewModel, state, 1),
+                  onPrevious: () =>
+                      _goToPage(viewModel, state, state.currentPage - 1),
+                  onNext: () =>
+                      _goToPage(viewModel, state, state.currentPage + 1),
+                  onLast: () => _goToPage(viewModel, state, state.totalPages),
                   onZoomOut: () => _zoomInDirection(zoomIn: false),
                   onZoomIn: () => _zoomInDirection(zoomIn: true),
                 ),
+                if (state.isPreviewMode) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  _PreviewModeBar(
+                    currentPage: state.currentPage,
+                    totalPages: state.totalPages,
+                    isLoadingFull: state.isLoadingFullDocument,
+                    onLoadFull: () => unawaited(viewModel.loadFullDocument()),
+                  ),
+                ],
+                if (state.error != null && state.file != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    state.error!.message,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.sm),
               ],
               Expanded(child: _buildReaderBody(state, viewModel)),
@@ -96,18 +209,34 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
   Widget _buildReaderBody(PdfReaderState state, PdfReaderViewModel viewModel) {
     final file = state.file;
     if (file != null) {
+      final viewerKey = '${file.path}:${state.isPreviewMode}';
+      final viewerInitialPage = state.isPreviewMode ? 1 : state.currentPage;
+
       return ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: PdfViewer.file(
           file.path,
-          key: ValueKey<String>(file.path),
+          key: ValueKey<String>(viewerKey),
           controller: _controller,
-          initialPageNumber: state.currentPage,
+          initialPageNumber: viewerInitialPage,
           params: PdfViewerParams(
-            onViewerReady: (document, _) =>
-                viewModel.onDocumentReady(document.pages.length),
+            pagePaintCallbacks: [_paintHighlights],
+            onViewerReady: (document, controller) {
+              viewModel.onDocumentReady(document.pages.length);
+              unawaited(
+                _highlightExcerptOnPage(
+                  document,
+                  controller,
+                  targetPage: viewerInitialPage,
+                  excerpt: state.effectiveHighlightText,
+                  documentKey: viewerKey,
+                ),
+              );
+            },
             onPageChanged: (page) {
-              if (page != null) viewModel.setCurrentPage(page);
+              if (!state.isPreviewMode && page != null) {
+                viewModel.setCurrentPage(page);
+              }
             },
           ),
         ),
@@ -129,7 +258,15 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
     );
   }
 
-  void _goToPage(PdfReaderViewModel viewModel, int page) {
+  void _goToPage(
+    PdfReaderViewModel viewModel,
+    PdfReaderState state,
+    int page,
+  ) {
+    if (state.isPreviewMode) {
+      unawaited(viewModel.loadFullDocument(targetPage: page));
+      return;
+    }
     final target = viewModel.setCurrentPage(page);
     if (_controller.isReady) {
       unawaited(_controller.goToPage(pageNumber: target));
@@ -162,13 +299,11 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
   void _openQuiz(PdfReaderState state) {
     final document = state.document;
     if (document == null) return;
-    unawaited(
-      context.push<void>(
-        QuizRoutes.hubWithParams(
-          courseId: document.courseId,
-          documentId: document.id,
-          page: state.currentPage,
-        ),
+    context.go(
+      QuizRoutes.hubWithParams(
+        courseId: document.courseId,
+        documentId: document.id,
+        page: state.currentPage,
       ),
     );
   }
@@ -209,6 +344,64 @@ class _CitationBanner extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PreviewModeBar extends StatelessWidget {
+  const _PreviewModeBar({
+    required this.currentPage,
+    required this.totalPages,
+    required this.isLoadingFull,
+    required this.onLoadFull,
+  });
+
+  final int currentPage;
+  final int totalPages;
+  final bool isLoadingFull;
+  final VoidCallback onLoadFull;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final pageText = totalPages > 0
+        ? 'Xem nhanh trang $currentPage / $totalPages'
+        : 'Xem nhanh trang $currentPage';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.bolt_rounded, size: AppIconSize.sm, color: scheme.primary),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              pageText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('pdf_load_full_document'),
+            onPressed: isLoadingFull ? null : onLoadFull,
+            child: isLoadingFull
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Xem toàn bộ'),
           ),
         ],
       ),

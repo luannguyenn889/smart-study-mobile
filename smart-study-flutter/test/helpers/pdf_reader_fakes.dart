@@ -103,12 +103,15 @@ class FakeDocumentRepository implements DocumentRepository {
 }
 
 class FakePdfReaderRepository implements PdfReaderRepository {
-  FakePdfReaderRepository(this.result);
+  FakePdfReaderRepository(this.result, {this.pagePreviewResult});
 
   Result<File> result;
+  Result<PdfLoadedFile>? pagePreviewResult;
   int loadCalls = 0;
+  int loadPageCalls = 0;
   String? loadedUserId;
   String? loadedDocumentId;
+  int? loadedPage;
   bool Function()? sessionValidator;
 
   @override
@@ -123,6 +126,36 @@ class FakePdfReaderRepository implements PdfReaderRepository {
     sessionValidator = isSessionCurrent;
     return result;
   }
+
+  @override
+  Future<Result<PdfLoadedFile>> loadPdfPage({
+    required String userId,
+    required String documentId,
+    required int page,
+    bool Function()? isSessionCurrent,
+  }) async {
+    loadPageCalls++;
+    loadedUserId = userId;
+    loadedDocumentId = documentId;
+    loadedPage = page;
+    sessionValidator = isSessionCurrent;
+    final override = pagePreviewResult;
+    if (override != null) return override;
+    return switch (result) {
+      Success<File>(:final data) => Success<PdfLoadedFile>(
+        PdfLoadedFile(file: data, isSinglePagePreview: true),
+      ),
+      Failure<File>(:final error) => Failure<PdfLoadedFile>(error),
+    };
+  }
+
+  String? chunkContent;
+
+  @override
+  Future<String?> loadChunkContent({
+    required String documentId,
+    required String chunkId,
+  }) async => chunkContent;
 }
 
 DocumentModel readerDocument({

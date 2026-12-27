@@ -183,6 +183,16 @@ def test_two_accounts_strict_data_isolation(client: TestClient):
     assert client.get(f"/api/v1/documents/{doc_a}/file").status_code == 401
     assert client.get(f"/api/v1/documents/{doc_a}/file", headers=headers_b).status_code == 404
 
+    page_resp = client.get(f"/api/v1/documents/{doc_a}/pages/1/pdf", headers=headers_a)
+    assert page_resp.status_code == 200
+    assert page_resp.headers["content-type"] == "application/pdf"
+    assert page_resp.content.startswith(b"%PDF-")
+    with fitz.open(stream=page_resp.content, filetype="pdf") as preview_pdf:
+        assert preview_pdf.page_count == 1
+    assert client.get(f"/api/v1/documents/{doc_a}/pages/0/pdf", headers=headers_a).status_code == 400
+    assert client.get(f"/api/v1/documents/{doc_a}/pages/1/pdf").status_code == 401
+    assert client.get(f"/api/v1/documents/{doc_a}/pages/1/pdf", headers=headers_b).status_code == 404
+
     # User B lists must be empty
     assert client.get("/api/v1/courses", headers=headers_b).json() == []
     assert client.get("/api/v1/documents", headers=headers_b).json() == []

@@ -211,4 +211,48 @@ void main() {
     expect(await cachedFile.exists(), isFalse);
     dio.close();
   });
+
+  test('loadPdfPage caches single page and prefers full cache when present', () async {
+    var requestedPath = '';
+    final dio = Dio(BaseOptions(baseUrl: 'http://test.local/api/v1'));
+    dio.httpClientAdapter = FakeHttpClientAdapter((options) async {
+      requestedPath = options.path;
+      return ResponseBody.fromBytes(utf8.encode('%PDF-valid'), 200);
+    });
+    final cache = _cache(temporaryDirectory);
+    final repository = PdfReaderRepository(
+      api: DocumentApi(dio),
+      cache: cache,
+      validator: _validateFixture,
+    );
+
+    final preview = await repository.loadPdfPage(
+      userId: 'user-a',
+      documentId: 'document-1',
+      page: 4,
+    );
+    expect(requestedPath, '/documents/document-1/pages/4/pdf');
+    expect(preview.dataOrNull?.isSinglePagePreview, isTrue);
+    expect(await preview.dataOrNull!.file.exists(), isTrue);
+
+    final fullFile = await cache.fileFor(
+      userId: 'user-a',
+      documentId: 'document-1',
+    );
+    await fullFile.parent.create(recursive: true);
+    await fullFile.writeAsString('%PDF-valid');
+
+    final fromFull = await repository.loadPdfPage(
+      userId: 'user-a',
+      documentId: 'document-1',
+      page: 4,
+    );
+    expect(fromFull.dataOrNull?.isSinglePagePreview, isFalse);
+    expect(fromFull.dataOrNull?.file.path, fullFile.path);
+
+    await cache.clearDocumentCache(userId: 'user-a', documentId: 'document-1');
+    expect(await preview.dataOrNull!.file.exists(), isFalse);
+    expect(await fullFile.exists(), isFalse);
+    dio.close();
+  });
 }

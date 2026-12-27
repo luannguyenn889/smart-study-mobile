@@ -15,8 +15,9 @@ typedef OnNavigateToPdfReader = void Function(
   BuildContext context,
   String documentId,
   int page,
-  String excerpt,
-);
+  String excerpt, {
+  String? chunkId,
+});
 
 /// Màn hỏi đáp AI Gia sư (kết nối Riverpod ViewModel + one-shot events).
 class TutorChatScreen extends ConsumerStatefulWidget {
@@ -86,10 +87,15 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
               content: Text(message),
             ),
           );
-      case OpenPdfCitationEvent(:final documentId, :final page, :final excerpt):
+      case OpenPdfCitationEvent(
+        :final documentId,
+        :final page,
+        :final excerpt,
+        :final chunkId,
+      ):
         final navigator = widget.onNavigateToPdfReader;
         if (navigator != null) {
-          navigator(context, documentId, page, excerpt);
+          navigator(context, documentId, page, excerpt, chunkId: chunkId);
         } else {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
@@ -178,6 +184,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
         documentId: documentId,
         page: page,
         excerpt: excerpt,
+        chunkId: citation.chunkId,
       ),
     );
   }

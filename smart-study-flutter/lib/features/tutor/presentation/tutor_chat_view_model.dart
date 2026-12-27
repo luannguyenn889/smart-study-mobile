@@ -119,11 +119,13 @@ final class OpenPdfCitationEvent extends TutorChatEvent {
     required this.documentId,
     required this.page,
     required this.excerpt,
+    this.chunkId,
   });
 
   final String documentId;
   final int page;
   final String excerpt;
+  final String? chunkId;
 }
 
 class TutorChatViewModel extends ChangeNotifier {
@@ -579,12 +581,14 @@ class TutorChatViewModel extends ChangeNotifier {
     required String documentId,
     required int page,
     required String excerpt,
+    String? chunkId,
   }) {
     _emit(
       OpenPdfCitationEvent(
         documentId: documentId,
         page: page,
         excerpt: excerpt,
+        chunkId: chunkId,
       ),
     );
   }

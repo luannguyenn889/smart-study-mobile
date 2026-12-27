@@ -55,12 +55,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       // TV4 routes open TV3's Reader from citations through the root navigator.
       ...buildTutorRoutes(
-        onNavigateToPdfReader: (context, documentId, page, excerpt) {
+        onNavigateToPdfReader: (context, documentId, page, excerpt, {chunkId}) {
           context.push<void>(
             LibraryRoutes.readerLocation(
               documentId: documentId,
               page: page,
               excerpt: excerpt,
+              chunkId: chunkId,
             ),
           );
         },

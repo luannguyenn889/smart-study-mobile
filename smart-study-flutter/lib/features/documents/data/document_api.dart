@@ -51,4 +51,19 @@ class DocumentApi {
     );
     return response.data!;
   }
+
+  Future<List<int>> readPdfPage(String documentId, int page) async {
+    final response = await _dio.get<List<int>>(
+      '/documents/$documentId/pages/$page/pdf',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return response.data!;
+  }
+
+  Future<String?> readChunkContent(String documentId, String chunkId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/documents/$documentId/chunks/$chunkId',
+    );
+    return response.data?['content'] as String?;
+  }
 }

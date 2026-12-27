@@ -12,6 +12,13 @@ import '../../documents/data/document_api.dart';
 
 typedef PdfFileValidator = Future<void> Function(File file);
 
+class PdfLoadedFile {
+  const PdfLoadedFile({required this.file, required this.isSinglePagePreview});
+
+  final File file;
+  final bool isSinglePagePreview;
+}
+
 class PdfReaderRepository {
   const PdfReaderRepository({
     required this._api,
@@ -32,9 +39,10 @@ class PdfReaderRepository {
     bool Function()? isSessionCurrent,
   }) async {
     try {
-      return await _loadPdf(
-        userId: userId,
-        documentId: documentId,
+      return await _loadIntoCache(
+        targetFileProvider: () =>
+            _cache.fileFor(userId: userId, documentId: documentId),
+        fetchBytes: () => _api.readPdf(documentId),
         isSessionCurrent: isSessionCurrent,
       );
     } on FileSystemException {
@@ -46,18 +54,80 @@ class PdfReaderRepository {
     }
   }
 
-  Future<Result<File>> _loadPdf({
+  Future<Result<PdfLoadedFile>> loadPdfPage({
     required String userId,
     required String documentId,
+    required int page,
+    bool Function()? isSessionCurrent,
+  }) async {
+    try {
+      if (!_isSessionCurrent(isSessionCurrent)) {
+        return const Failure<PdfLoadedFile>(SessionChangedError());
+      }
+      final fullFile = await _cache.fileFor(
+        userId: userId,
+        documentId: documentId,
+      );
+      if (await fullFile.exists()) {
+        try {
+          await _validatePdf(fullFile);
+          if (!_isSessionCurrent(isSessionCurrent)) {
+            return const Failure<PdfLoadedFile>(SessionChangedError());
+          }
+          return Success<PdfLoadedFile>(
+            PdfLoadedFile(file: fullFile, isSinglePagePreview: false),
+          );
+        } on PdfException {
+          await fullFile.delete();
+        }
+      }
+
+      final pageResult = await _loadIntoCache(
+        targetFileProvider: () => _cache.pageFileFor(
+          userId: userId,
+          documentId: documentId,
+          page: page < 1 ? 1 : page,
+        ),
+        fetchBytes: () => _api.readPdfPage(documentId, page < 1 ? 1 : page),
+        isSessionCurrent: isSessionCurrent,
+      );
+      return switch (pageResult) {
+        Success<File>(:final data) => Success<PdfLoadedFile>(
+          PdfLoadedFile(file: data, isSinglePagePreview: true),
+        ),
+        Failure<File>(:final error) => Failure<PdfLoadedFile>(error),
+      };
+    } on FileSystemException {
+      return const Failure<PdfLoadedFile>(
+        UnknownError(
+          message: 'Không thể đọc hoặc lưu PDF trong bộ nhớ tạm của thiết bị.',
+        ),
+      );
+    }
+  }
+
+  Future<String?> loadChunkContent({
+    required String documentId,
+    required String chunkId,
+  }) async {
+    try {
+      final content = await _api.readChunkContent(documentId, chunkId);
+      final trimmed = content?.trim();
+      return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Result<File>> _loadIntoCache({
+    required Future<File> Function() targetFileProvider,
+    required Future<List<int>> Function() fetchBytes,
     bool Function()? isSessionCurrent,
   }) async {
     if (!_isSessionCurrent(isSessionCurrent)) {
       return const Failure<File>(SessionChangedError());
     }
-    final cachedFile = await _cache.fileFor(
-      userId: userId,
-      documentId: documentId,
-    );
+    final cachedFile = await targetFileProvider();
     if (await cachedFile.exists()) {
       try {
         await _validatePdf(cachedFile);
@@ -72,7 +142,7 @@ class PdfReaderRepository {
 
     late final List<int> bytes;
     try {
-      bytes = await _api.readPdf(documentId);
+      bytes = await fetchBytes();
     } on DioException catch (error) {
       return Failure<File>(AppError.fromDioException(error));
     }
