@@ -33,27 +33,30 @@ void main() {
       container.dispose();
     });
 
-    test('logout clears tokens, calls clearUserData(userId), and bumps generation',
-        () async {
-      final userA = makeTestUser(id: 'user-A', email: 'a@example.com');
-      await tokenStorage.saveTokens(
-        const TokenPair(accessToken: 'a-access', refreshToken: 'a-refresh'),
-      );
+    test(
+      'logout clears tokens, calls clearUserData(userId), and bumps generation',
+      () async {
+        final userA = makeTestUser(id: 'user-A', email: 'a@example.com');
+        await tokenStorage.saveTokens(
+          const TokenPair(accessToken: 'a-access', refreshToken: 'a-refresh'),
+        );
 
-      final controller = container.read(sessionControllerProvider.notifier);
-      controller.onAuthenticated(userA);
-      final genAfterLogin =
-          container.read(sessionControllerProvider).sessionGeneration;
+        final controller = container.read(sessionControllerProvider.notifier);
+        await controller.onAuthenticated(userA);
+        final genAfterLogin = container
+            .read(sessionControllerProvider)
+            .sessionGeneration;
 
-      await controller.logout();
+        await controller.logout();
 
-      final state = container.read(sessionControllerProvider);
-      expect(state.status, SessionStatus.unauthenticated);
-      expect(state.user, isNull);
-      expect(state.sessionGeneration, greaterThan(genAfterLogin));
-      expect(await tokenStorage.readTokens(), isNull);
-      expect(cleaner.clearedUserIds, <String>['user-A']);
-    });
+        final state = container.read(sessionControllerProvider);
+        expect(state.status, SessionStatus.unauthenticated);
+        expect(state.user, isNull);
+        expect(state.sessionGeneration, greaterThan(genAfterLogin));
+        expect(await tokenStorage.readTokens(), isNull);
+        expect(cleaner.clearedUserIds, <String>['user-A']);
+      },
+    );
 
     test('late restoreSession response after logout is ignored', () async {
       final userA = makeTestUser(id: 'user-A', email: 'a@example.com');
@@ -98,23 +101,85 @@ void main() {
       expect(await tokenStorage.readTokens(), tokens);
     });
 
+    test('expired startup session removes leftover PDF caches', () async {
+      await tokenStorage.saveTokens(
+        const TokenPair(
+          accessToken: 'expired-access',
+          refreshToken: 'expired-refresh',
+        ),
+      );
+
+      await container
+          .read(sessionControllerProvider.notifier)
+          .restoreSession(
+            () async => const Failure<SessionUser>(
+              UnauthorizedError(message: 'Token hết hạn.'),
+            ),
+          );
+
+      expect(cleaner.clearAllPdfCachesCalls, 1);
+      expect(
+        container.read(sessionControllerProvider).status,
+        SessionStatus.unauthenticated,
+      );
+    });
+
     test('switching account A -> B isolates session state cleanly', () async {
       final userA = makeTestUser(id: 'user-A', email: 'a@example.com');
       final userB = makeTestUser(id: 'user-B', email: 'b@example.com');
       final controller = container.read(sessionControllerProvider.notifier);
 
-      controller.onAuthenticated(userA);
+      await controller.onAuthenticated(userA);
       final genA = container.read(sessionControllerProvider).sessionGeneration;
 
       await controller.logout();
       expect(cleaner.clearedUserIds, <String>['user-A']);
 
-      controller.onAuthenticated(userB);
+      await controller.onAuthenticated(userB);
       final stateB = container.read(sessionControllerProvider);
       expect(stateB.status, SessionStatus.authenticated);
       expect(stateB.user?.id, 'user-B');
       expect(stateB.user?.email, 'b@example.com');
       expect(stateB.sessionGeneration, greaterThan(genA));
     });
+
+    test('direct account switch clears the previous user cache', () async {
+      final userA = makeTestUser(id: 'user-A', email: 'a@example.com');
+      final userB = makeTestUser(id: 'user-B', email: 'b@example.com');
+      final controller = container.read(sessionControllerProvider.notifier);
+
+      await controller.onAuthenticated(userA);
+      await controller.onAuthenticated(userB);
+
+      expect(cleaner.clearedUserIds, <String>['user-A']);
+      expect(container.read(sessionControllerProvider).user?.id, 'user-B');
+    });
+
+    test(
+      'invalidates the previous session before account cache cleanup',
+      () async {
+        final userA = makeTestUser(id: 'user-A', email: 'a@example.com');
+        final userB = makeTestUser(id: 'user-B', email: 'b@example.com');
+        final cleanup = Completer<void>();
+        cleaner.onClearUserData = (_) => cleanup.future;
+        final controller = container.read(sessionControllerProvider.notifier);
+
+        await controller.onAuthenticated(userA);
+        final generationA = container
+            .read(sessionControllerProvider)
+            .sessionGeneration;
+        final switchFuture = controller.onAuthenticated(userB);
+
+        final switchingState = container.read(sessionControllerProvider);
+        expect(switchingState.status, SessionStatus.unauthenticated);
+        expect(switchingState.user, isNull);
+        expect(switchingState.sessionGeneration, greaterThan(generationA));
+
+        cleanup.complete();
+        await switchFuture;
+
+        expect(container.read(sessionControllerProvider).user?.id, 'user-B');
+      },
+    );
   });
 }

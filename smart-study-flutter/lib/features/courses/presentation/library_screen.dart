@@ -129,6 +129,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           .where((course) => course.id == document.courseId)
                           .firstOrNull
                           ?.name,
+                      onTap: () => _openReader(document),
                       onDelete: () => _confirmDeleteDocument(document),
                       onRetry: () => viewModel.retryStatus(document.id),
                     ),
@@ -157,6 +158,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     if (!mounted) return;
     viewModel.resumePolling();
     await viewModel.load();
+  }
+
+  void _openReader(DocumentModel document) {
+    unawaited(
+      context.push<void>(LibraryRoutes.readerLocation(documentId: document.id)),
+    );
   }
 
   Future<void> _uploadToCourse(List<CourseModel> courses) async {
@@ -406,6 +413,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
               (document) => _DocumentCard(
                 key: ValueKey<String>(document.id),
                 document: document,
+                onTap: () => _openReader(document),
                 onDelete: () => _deleteDocument(document),
                 onRetry: () => viewModel.retryStatus(document.id),
               ),
@@ -417,6 +425,12 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  void _openReader(DocumentModel document) {
+    unawaited(
+      context.push<void>(LibraryRoutes.readerLocation(documentId: document.id)),
     );
   }
 
@@ -572,6 +586,7 @@ class _CourseCard extends StatelessWidget {
 class _DocumentCard extends StatelessWidget {
   const _DocumentCard({
     required this.document,
+    required this.onTap,
     required this.onDelete,
     required this.onRetry,
     this.courseName,
@@ -580,6 +595,7 @@ class _DocumentCard extends StatelessWidget {
 
   final DocumentModel document;
   final String? courseName;
+  final VoidCallback onTap;
   final VoidCallback onDelete;
   final VoidCallback onRetry;
 
@@ -589,6 +605,7 @@ class _DocumentCard extends StatelessWidget {
     return Card(
       child: ListTile(
         key: key,
+        onTap: onTap,
         leading: const Icon(Icons.picture_as_pdf_outlined),
         title: Text(
           document.filename,
@@ -658,10 +675,8 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w600,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: color, fontWeight: FontWeight.w600),
       ),
     );
   }

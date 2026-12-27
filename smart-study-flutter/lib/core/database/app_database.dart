@@ -34,17 +34,34 @@ class CachedDocuments extends Table {
   Set<Column<Object>> get primaryKey => {userId, id};
 }
 
-@DriftDatabase(tables: [CachedCourses, CachedDocuments])
+class CachedChatSessions extends Table {
+  TextColumn get id => text()();
+  TextColumn get userId => text()();
+  TextColumn get courseId => text().nullable()();
+  TextColumn get title => text()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {userId, id};
+}
+
+@DriftDatabase(tables: [CachedCourses, CachedDocuments, CachedChatSessions])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (migrator) async {
       await migrator.createAll();
+    },
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.createTable(cachedChatSessions);
+      }
     },
   );
 
@@ -79,6 +96,10 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> deleteCourse(String userId, String courseId) async {
+    await (delete(cachedChatSessions)..where(
+          (row) => row.userId.equals(userId) & row.courseId.equals(courseId),
+        ))
+        .go();
     await (delete(cachedDocuments)..where(
           (row) => row.userId.equals(userId) & row.courseId.equals(courseId),
         ))
@@ -136,8 +157,59 @@ class AppDatabase extends _$AppDatabase {
         .go();
   }
 
+  Future<List<CachedChatSession>> chatSessionsForUser(
+    String userId, {
+    String? courseId,
+  }) {
+    final query = select(cachedChatSessions)
+      ..where((row) => row.userId.equals(userId));
+    if (courseId != null) {
+      query.where((row) => row.courseId.equals(courseId));
+    }
+    query.orderBy([(row) => OrderingTerm.desc(row.updatedAt)]);
+    return query.get();
+  }
+
+  Future<void> saveChatSessions(List<CachedChatSessionsCompanion> rows) async {
+    await batch((batch) {
+      batch.insertAllOnConflictUpdate(cachedChatSessions, rows);
+    });
+  }
+
+  Future<void> replaceChatSessionsForUser(
+    String userId,
+    List<CachedChatSessionsCompanion> rows, {
+    String? courseId,
+  }) async {
+    await transaction(() async {
+      final query = delete(cachedChatSessions)
+        ..where((row) => row.userId.equals(userId));
+      if (courseId != null) {
+        query.where((row) => row.courseId.equals(courseId));
+      }
+      await query.go();
+      await batch((batch) {
+        batch.insertAllOnConflictUpdate(cachedChatSessions, rows);
+      });
+    });
+  }
+
+  Future<void> saveChatSession(CachedChatSessionsCompanion row) {
+    return into(cachedChatSessions).insertOnConflictUpdate(row);
+  }
+
+  Future<void> deleteChatSession(String userId, String sessionId) {
+    return (delete(
+          cachedChatSessions,
+        )..where((row) => row.userId.equals(userId) & row.id.equals(sessionId)))
+        .go();
+  }
+
   Future<void> clearUserData(String userId) async {
     await transaction(() async {
+      await (delete(
+        cachedChatSessions,
+      )..where((row) => row.userId.equals(userId))).go();
       await (delete(
         cachedDocuments,
       )..where((row) => row.userId.equals(userId))).go();
@@ -149,7 +221,15 @@ class AppDatabase extends _$AppDatabase {
 }
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
-  final database = AppDatabase(driftDatabase(name: 'smart_study_cache'));
+  final database = AppDatabase(
+    driftDatabase(
+      name: 'smart_study_cache',
+      web: DriftWebOptions(
+        sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+        driftWorker: Uri.parse('drift_worker.js'),
+      ),
+    ),
+  );
   ref.onDispose(database.close);
   return database;
 });

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import '../../../core/common/app_error.dart';
 import '../../../core/common/result.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/network/network_providers.dart';
+import '../../../core/storage/user_scoped_pdf_cache.dart';
 import 'course_api.dart';
 import 'course_model.dart';
 
@@ -23,12 +26,15 @@ abstract interface class CourseRepository {
 }
 
 class CourseRepositoryImpl implements CourseRepository {
-  const CourseRepositoryImpl({required CourseApi api, required AppDatabase db})
-      : _api = api,
-        _db = db;
+  const CourseRepositoryImpl({
+    required this._api,
+    required this._db,
+    required this._pdfCache,
+  });
 
   final CourseApi _api;
   final AppDatabase _db;
+  final UserScopedPdfCache _pdfCache;
 
   @override
   Future<List<CourseModel>> readCached(String userId) async {
@@ -125,11 +131,24 @@ class CourseRepositoryImpl implements CourseRepository {
   @override
   Future<Result<void>> delete(String userId, String courseId) async {
     try {
+      final documents = await _db.documentsForUser(userId, courseId: courseId);
       await _api.delete(courseId);
+      await Future.wait<void>(
+        documents.map(
+          (document) => _pdfCache.clearDocumentCache(
+            userId: userId,
+            documentId: document.id,
+          ),
+        ),
+      );
       await _db.deleteCourse(userId, courseId);
       return const Success<void>(null);
     } on DioException catch (error) {
       return Failure<void>(AppError.fromDioException(error));
+    } on FileSystemException {
+      return const Failure<void>(
+        UnknownError(message: 'Đã xóa môn học nhưng không dọn được PDF tạm.'),
+      );
     }
   }
 }
@@ -142,5 +161,6 @@ final courseRepositoryProvider = Provider<CourseRepository>(
   (ref) => CourseRepositoryImpl(
     api: ref.watch(courseApiProvider),
     db: ref.watch(appDatabaseProvider),
+    pdfCache: ref.watch(userScopedPdfCacheProvider),
   ),
 );

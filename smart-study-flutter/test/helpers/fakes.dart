@@ -62,10 +62,18 @@ class FakePreferencesStorage implements PreferencesStorage {
 
 class FakeUserDataCleaner implements UserDataCleaner {
   final List<String> clearedUserIds = <String>[];
+  int clearAllPdfCachesCalls = 0;
+  Future<void> Function(String userId)? onClearUserData;
 
   @override
   Future<void> clearUserData(String userId) async {
     clearedUserIds.add(userId);
+    await onClearUserData?.call(userId);
+  }
+
+  @override
+  Future<void> clearAllPdfCaches() async {
+    clearAllPdfCachesCalls++;
   }
 }
 
@@ -117,9 +125,7 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Result<AuthUser>> loginWithGoogle({
-    required String idToken,
-  }) async {
+  Future<Result<AuthUser>> loginWithGoogle({required String idToken}) async {
     googleLoginCalls++;
     return googleLoginResult!;
   }

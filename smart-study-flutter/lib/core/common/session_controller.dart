@@ -9,6 +9,8 @@ import 'user_data_cleaner.dart';
 
 /// Manages active session state, generation checks, token cleanup, and cache wipe.
 class SessionController extends Notifier<SessionState> {
+  int _authenticationAttempt = 0;
+
   @override
   SessionState build() => const SessionState.initial();
 
@@ -18,6 +20,9 @@ class SessionController extends Notifier<SessionState> {
     final tokenStorage = ref.read(tokenStorageProvider);
     final tokens = await tokenStorage.readTokens();
     if (tokens == null || tokens.accessToken.isEmpty) {
+      if (state.status == SessionStatus.unknown) {
+        await ref.read(userDataCleanerProvider).clearAllPdfCaches();
+      }
       state = state.copyWith(
         status: SessionStatus.unauthenticated,
         clearUser: true,
@@ -42,6 +47,9 @@ class SessionController extends Notifier<SessionState> {
         );
       case Failure<SessionUser>(:final error):
         if (error is UnauthorizedError) {
+          if (state.status == SessionStatus.unknown) {
+            await ref.read(userDataCleanerProvider).clearAllPdfCaches();
+          }
           await invalidateSession(
             message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
           );
@@ -55,7 +63,18 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  void onAuthenticated(SessionUser user) {
+  Future<void> onAuthenticated(SessionUser user) async {
+    final attempt = ++_authenticationAttempt;
+    final previousUserId = state.user?.id;
+    if (previousUserId != null && previousUserId != user.id) {
+      state = SessionState(
+        status: SessionStatus.unauthenticated,
+        sessionGeneration: state.sessionGeneration + 1,
+      );
+      await ref.read(userDataCleanerProvider).clearUserData(previousUserId);
+    }
+    if (attempt != _authenticationAttempt) return;
+
     state = SessionState(
       status: SessionStatus.authenticated,
       user: user,
@@ -69,6 +88,7 @@ class SessionController extends Notifier<SessionState> {
   }
 
   Future<void> invalidateSession({String? message}) async {
+    _authenticationAttempt++;
     final previousUserId = state.user?.id;
     final nextGeneration = state.sessionGeneration + 1;
 
@@ -87,9 +107,7 @@ class SessionController extends Notifier<SessionState> {
     } catch (_) {}
 
     if (previousUserId != null && previousUserId.isNotEmpty) {
-      try {
-        await userDataCleaner.clearUserData(previousUserId);
-      } catch (_) {}
+      await userDataCleaner.clearUserData(previousUserId);
     }
   }
 
@@ -106,15 +124,15 @@ final sessionControllerProvider =
 /// [ChangeNotifier] adapter for `go_router`'s `refreshListenable`.
 class SessionListenable extends ChangeNotifier {
   SessionListenable(Ref ref) {
-    _subscription = ref.listen<SessionState>(
-      sessionControllerProvider,
-      (previous, next) {
-        if (previous?.status != next.status ||
-            previous?.user?.id != next.user?.id) {
-          notifyListeners();
-        }
-      },
-    );
+    _subscription = ref.listen<SessionState>(sessionControllerProvider, (
+      previous,
+      next,
+    ) {
+      if (previous?.status != next.status ||
+          previous?.user?.id != next.user?.id) {
+        notifyListeners();
+      }
+    });
   }
 
   late final ProviderSubscription<SessionState> _subscription;

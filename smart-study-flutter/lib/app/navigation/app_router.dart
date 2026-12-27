@@ -53,8 +53,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // 1. Nhóm `auth` (TV1)
       ...buildAuthRoutes(onAuthenticated: () {}),
 
-      // 2. Nhóm `tutor` (TV4 - Hybrid Advanced RAG Tutor + màn demo S1)
-      ...buildTutorRoutes(),
+      // TV4 routes open TV3's Reader from citations through the root navigator.
+      ...buildTutorRoutes(
+        onNavigateToPdfReader: (context, documentId, page, excerpt) {
+          context.push<void>(
+            LibraryRoutes.readerLocation(
+              documentId: documentId,
+              page: page,
+              excerpt: excerpt,
+            ),
+          );
+        },
+      ),
+
+      // Reader is a root-level route so Tutor and other tabs can open it.
+      ...LibraryRoutes.rootRoutes,
 
       // 3. Nhóm `flashcards` (TV4 - khai báo route sẵn cho Sprint 3)
       GoRoute(

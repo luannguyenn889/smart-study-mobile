@@ -35,12 +35,14 @@ class QuizHubScreen extends ConsumerStatefulWidget {
     this.initialCourseId,
     this.initialDocumentId,
     this.initialTopic,
+    this.initialPage,
     super.key,
   });
 
   final String? initialCourseId;
   final String? initialDocumentId;
   final String? initialTopic;
+  final int? initialPage;
 
   @override
   ConsumerState<QuizHubScreen> createState() => _QuizHubScreenState();
@@ -73,14 +75,17 @@ class _QuizHubScreenState extends ConsumerState<QuizHubScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialCourseId != widget.initialCourseId ||
         oldWidget.initialDocumentId != widget.initialDocumentId ||
-        oldWidget.initialTopic != widget.initialTopic) {
+        oldWidget.initialTopic != widget.initialTopic ||
+        oldWidget.initialPage != widget.initialPage) {
       if (widget.initialTopic != null &&
           widget.initialTopic!.trim().isNotEmpty) {
         _topicController.text = widget.initialTopic!.trim();
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        ref.read(quizConfigViewModelProvider.notifier).applyInitialParams(
+        ref
+            .read(quizConfigViewModelProvider.notifier)
+            .applyInitialParams(
               courseId: widget.initialCourseId,
               documentId: widget.initialDocumentId,
               topic: widget.initialTopic,
@@ -173,6 +178,7 @@ class _QuizHubScreenState extends ConsumerState<QuizHubScreen> {
 
     return QuizHubView(
       uiState: uiState,
+      readerPage: widget.initialPage,
       topicController: _topicController,
       onRefresh: vm.refresh,
       onPickCourseAndDocs: () => _openPicker(uiState),
@@ -190,6 +196,7 @@ class _QuizHubScreenState extends ConsumerState<QuizHubScreen> {
 class QuizHubView extends StatelessWidget {
   const QuizHubView({
     required this.uiState,
+    this.readerPage,
     required this.onRefresh,
     required this.onPickCourseAndDocs,
     required this.onNumQuestionsChanged,
@@ -204,6 +211,7 @@ class QuizHubView extends StatelessWidget {
   });
 
   final QuizConfigUiState uiState;
+  final int? readerPage;
   final Future<void> Function() onRefresh;
   final VoidCallback onPickCourseAndDocs;
   final ValueChanged<int> onNumQuestionsChanged;
@@ -220,7 +228,9 @@ class QuizHubView extends StatelessWidget {
     return Scaffold(
       appBar: SmartStudyTopBar(
         title: 'Luyện tập',
-        subtitle: 'Luyện tập trắc nghiệm',
+        subtitle: readerPage == null
+            ? 'Luyện tập trắc nghiệm'
+            : 'Nguồn từ tài liệu • Trang $readerPage',
         actions: <Widget>[
           IconButton(
             tooltip: 'Làm mới',
@@ -229,10 +239,7 @@ class QuizHubView extends StatelessWidget {
           ),
         ],
       ),
-      body: SafeArea(
-        top: false,
-        child: _buildBody(context),
-      ),
+      body: SafeArea(top: false, child: _buildBody(context)),
     );
   }
 
@@ -247,18 +254,14 @@ class QuizHubView extends StatelessWidget {
     }
 
     if (uiState.loadError != null && uiState.courses.isEmpty) {
-      return ErrorRetryView(
-        message: uiState.loadError!,
-        onRetry: onRefresh,
-      );
+      return ErrorRetryView(message: uiState.loadError!, onRetry: onRefresh);
     }
 
     if (uiState.courses.isEmpty) {
       return EmptyStateView(
         icon: Icons.quiz_outlined,
         title: 'Chưa có môn học nào',
-        description:
-            'Hãy tạo môn học và tải giáo trình PDF đã phân tích (READY) ở tab Thư viện để bắt đầu tạo bài trắc nghiệm.',
+        description: 'Hãy tạo môn học và tải giáo trình PDF đã phân tích (READY) ở tab Thư viện để bắt đầu tạo bài trắc nghiệm.',
         actionLabel: 'Tải lại',
         onAction: onRefresh,
       );
@@ -365,8 +368,8 @@ class _QuizConfigCard extends StatelessWidget {
     final docSummary = readyCount == 0
         ? 'Chưa có tài liệu READY trong môn này'
         : (selectedNames.isEmpty
-            ? 'Tất cả $readyCount tài liệu READY'
-            : '${selectedNames.length} tài liệu đã chọn');
+              ? 'Tất cả $readyCount tài liệu READY'
+              : '${selectedNames.length} tài liệu đã chọn');
 
     return SmartStudyCard(
       child: Column(
@@ -508,11 +511,11 @@ class _QuizConfigCard extends StatelessWidget {
                         minWidth: AppSpacing.minTouchTarget,
                         minHeight: AppSpacing.minTouchTarget,
                       ),
-                      onPressed: uiState.isGenerating ||
-                              uiState.numQuestions <= 1
+                      onPressed:
+                          uiState.isGenerating || uiState.numQuestions <= 1
                           ? null
                           : () =>
-                              onNumQuestionsChanged(uiState.numQuestions - 1),
+                                onNumQuestionsChanged(uiState.numQuestions - 1),
                       icon: const Icon(Icons.remove_rounded),
                     ),
                     Padding(
@@ -534,11 +537,11 @@ class _QuizConfigCard extends StatelessWidget {
                         minWidth: AppSpacing.minTouchTarget,
                         minHeight: AppSpacing.minTouchTarget,
                       ),
-                      onPressed: uiState.isGenerating ||
-                              uiState.numQuestions >= 20
+                      onPressed:
+                          uiState.isGenerating || uiState.numQuestions >= 20
                           ? null
                           : () =>
-                              onNumQuestionsChanged(uiState.numQuestions + 1),
+                                onNumQuestionsChanged(uiState.numQuestions + 1),
                       icon: const Icon(Icons.add_rounded),
                     ),
                   ],
@@ -568,7 +571,8 @@ class _QuizConfigCard extends StatelessWidget {
                   key: ValueKey('quiz_difficulty_${diff.apiValue}'),
                   label: Text(diff.label),
                   selected: uiState.difficulty == diff,
-                  onSelected: uiState.isGenerating || onDifficultyChanged == null
+                  onSelected:
+                      uiState.isGenerating || onDifficultyChanged == null
                       ? null
                       : (_) => onDifficultyChanged!(diff),
                 ),
@@ -673,9 +677,7 @@ class _GeneratingProgressCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.primaryContainer.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: colorScheme.primary.withValues(alpha: 0.35),
-        ),
+        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -778,10 +780,10 @@ class _QuizHistoryHeader extends StatelessWidget {
                       onSelected: onFilterChanged == null
                           ? null
                           : (_) => onFilterChanged!(
-                                selectedFilterCourseId == course.id
-                                    ? null
-                                    : course.id,
-                              ),
+                              selectedFilterCourseId == course.id
+                                  ? null
+                                  : course.id,
+                            ),
                     ),
                   ),
               ],
@@ -816,9 +818,7 @@ class _EmptyHistoryCard extends StatelessWidget {
             isFiltered
                 ? 'Chưa có bài trắc nghiệm cho môn này'
                 : 'Chưa có bài trắc nghiệm nào',
-            style: textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
