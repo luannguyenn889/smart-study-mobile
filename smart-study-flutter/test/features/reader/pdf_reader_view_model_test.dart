@@ -59,9 +59,25 @@ void main() {
       expect(state.currentPage, 2);
       expect(state.totalPages, 4);
       expect(state.highlightExcerpt, 'An important citation.');
+      expect(state.isPreviewMode, isTrue);
       expect(state.isLoading, isFalse);
       expect(pdfs.loadedUserId, 'reader-user');
       expect(pdfs.loadedDocumentId, 'document-1');
+      expect(pdfs.loadedPage, 2);
+      expect(pdfs.loadPageCalls, 1);
+      expect(pdfs.loadCalls, 0);
+
+      final viewModel = container.read(
+        pdfReaderViewModelProvider(request).notifier,
+      );
+      viewModel.onDocumentReady(1);
+      expect(container.read(pdfReaderViewModelProvider(request)).totalPages, 4);
+
+      await viewModel.loadFullDocument(targetPage: 3);
+      final fullState = container.read(pdfReaderViewModelProvider(request));
+      expect(fullState.isPreviewMode, isFalse);
+      expect(fullState.currentPage, 3);
+      expect(pdfs.loadCalls, 1);
     },
   );
 

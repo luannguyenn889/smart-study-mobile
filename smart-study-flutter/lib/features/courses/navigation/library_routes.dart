@@ -13,12 +13,14 @@ abstract final class LibraryRoutes {
     required String documentId,
     int page = 1,
     String? excerpt,
+    String? chunkId,
   }) {
     return Uri(
       path: '/library/documents/$documentId',
       queryParameters: {
         'page': '$page',
         if (excerpt != null && excerpt.isNotEmpty) 'excerpt': excerpt,
+        if (chunkId != null && chunkId.isNotEmpty) 'chunkId': chunkId,
       },
     ).toString();
   }
@@ -31,17 +33,23 @@ abstract final class LibraryRoutes {
         documentId: state.pathParameters['documentId']!,
         initialPage: int.tryParse(state.uri.queryParameters['page'] ?? '') ?? 1,
         excerpt: state.uri.queryParameters['excerpt'],
+        chunkId: state.uri.queryParameters['chunkId'],
       ),
     ),
   ];
 
   static List<RouteBase> get routes => [
-    GoRoute(path: library, builder: (context, state) => const LibraryScreen()),
     GoRoute(
-      name: courseDetailsName,
-      path: courseDetailsPath,
-      builder: (context, state) =>
-          CourseDetailScreen(courseId: state.pathParameters['courseId']!),
+      path: library,
+      builder: (context, state) => const LibraryScreen(),
+      routes: [
+        GoRoute(
+          name: courseDetailsName,
+          path: 'courses/:courseId',
+          builder: (context, state) =>
+              CourseDetailScreen(courseId: state.pathParameters['courseId']!),
+        ),
+      ],
     ),
   ];
 }

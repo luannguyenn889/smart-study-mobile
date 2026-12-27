@@ -44,6 +44,23 @@ class DocumentRepository:
             .first()
         )
 
+    def get_chunk_for_user(
+        self,
+        document_id: str,
+        chunk_id: str,
+        user_id: str,
+    ) -> DocumentChunk | None:
+        return (
+            self.db.query(DocumentChunk)
+            .join(Document, Document.id == DocumentChunk.document_id)
+            .filter(
+                Document.id == document_id,
+                Document.user_id == user_id,
+                DocumentChunk.id == chunk_id,
+            )
+            .first()
+        )
+
     def update_status(
         self,
         doc: Document,

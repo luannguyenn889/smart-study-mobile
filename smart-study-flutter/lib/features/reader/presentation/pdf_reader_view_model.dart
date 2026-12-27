@@ -16,21 +16,24 @@ class PdfReaderRequest {
     required this.documentId,
     this.page = 1,
     this.excerpt,
+    this.chunkId,
   });
 
   final String documentId;
   final int page;
   final String? excerpt;
+  final String? chunkId;
 
   @override
   bool operator ==(Object other) =>
       other is PdfReaderRequest &&
       other.documentId == documentId &&
       other.page == page &&
-      other.excerpt == excerpt;
+      other.excerpt == excerpt &&
+      other.chunkId == chunkId;
 
   @override
-  int get hashCode => Object.hash(documentId, page, excerpt);
+  int get hashCode => Object.hash(documentId, page, excerpt, chunkId);
 }
 
 @immutable
@@ -40,6 +43,9 @@ class PdfReaderState {
     required this.totalPages,
     required this.highlightExcerpt,
     required this.isLoading,
+    this.highlightChunkContent,
+    this.isPreviewMode = false,
+    this.isLoadingFullDocument = false,
     this.document,
     this.file,
     this.error,
@@ -49,7 +55,10 @@ class PdfReaderState {
     : currentPage = page < 1 ? 1 : page,
       totalPages = 0,
       highlightExcerpt = excerpt,
+      highlightChunkContent = null,
       isLoading = true,
+      isPreviewMode = false,
+      isLoadingFullDocument = false,
       document = null,
       file = null,
       error = null;
@@ -57,15 +66,25 @@ class PdfReaderState {
   final int currentPage;
   final int totalPages;
   final String? highlightExcerpt;
+  final String? highlightChunkContent;
   final bool isLoading;
+  final bool isPreviewMode;
+  final bool isLoadingFullDocument;
   final DocumentModel? document;
   final File? file;
   final AppError? error;
 
+  /// Full chunk text (~chunk_size chars) when available, otherwise fallback to excerpt.
+  String? get effectiveHighlightText =>
+      highlightChunkContent ?? highlightExcerpt;
+
   PdfReaderState copyWith({
     int? currentPage,
     int? totalPages,
+    String? highlightChunkContent,
     bool? isLoading,
+    bool? isPreviewMode,
+    bool? isLoadingFullDocument,
     DocumentModel? document,
     bool clearDocument = false,
     File? file,
@@ -77,7 +96,12 @@ class PdfReaderState {
       currentPage: currentPage ?? this.currentPage,
       totalPages: totalPages ?? this.totalPages,
       highlightExcerpt: highlightExcerpt,
+      highlightChunkContent:
+          highlightChunkContent ?? this.highlightChunkContent,
       isLoading: isLoading ?? this.isLoading,
+      isPreviewMode: isPreviewMode ?? this.isPreviewMode,
+      isLoadingFullDocument:
+          isLoadingFullDocument ?? this.isLoadingFullDocument,
       document: clearDocument ? null : (document ?? this.document),
       file: clearFile ? null : (file ?? this.file),
       error: clearError ? null : (error ?? this.error),
@@ -134,10 +158,54 @@ class PdfReaderViewModel
       );
       return;
     }
+    if (state.isPreviewMode) {
+      state = state.copyWith(
+        totalPages: state.totalPages > 0 ? state.totalPages : totalPages,
+        isLoading: false,
+        clearError: true,
+      );
+      return;
+    }
     state = state.copyWith(
       totalPages: totalPages,
       currentPage: state.currentPage.clamp(1, totalPages).toInt(),
       isLoading: false,
+      clearError: true,
+    );
+  }
+
+  Future<void> loadFullDocument({int? targetPage}) async {
+    final userId = _userId;
+    if (userId == null || !_sessionIsCurrent || state.isLoadingFullDocument) {
+      return;
+    }
+    final desiredPage = targetPage ?? state.currentPage;
+    state = state.copyWith(isLoadingFullDocument: true, clearError: true);
+
+    final result = await ref
+        .read(pdfReaderRepositoryProvider)
+        .loadPdf(
+          userId: userId,
+          documentId: _request.documentId,
+          isSessionCurrent: () => _sessionIsCurrent,
+        );
+    if (!_sessionIsCurrent) return;
+    final file = result.dataOrNull;
+    if (file == null) {
+      state = state.copyWith(
+        isLoadingFullDocument: false,
+        error: result.errorOrNull,
+      );
+      return;
+    }
+    final clamped = state.totalPages > 0
+        ? desiredPage.clamp(1, state.totalPages).toInt()
+        : (desiredPage < 1 ? 1 : desiredPage);
+    state = state.copyWith(
+      file: file,
+      isPreviewMode: false,
+      isLoadingFullDocument: false,
+      currentPage: clamped,
       clearError: true,
     );
   }
@@ -154,6 +222,8 @@ class PdfReaderViewModel
 
     state = state.copyWith(
       isLoading: true,
+      isPreviewMode: false,
+      isLoadingFullDocument: false,
       clearError: true,
       clearDocument: true,
       clearFile: true,
@@ -184,28 +254,77 @@ class PdfReaderViewModel
       }
     }
 
+    final targetPage = document.pageCount > 0
+        ? _request.page.clamp(1, document.pageCount).toInt()
+        : (_request.page < 1 ? 1 : _request.page);
     state = state.copyWith(
       document: document,
       totalPages: document.pageCount > 0 ? document.pageCount : 0,
-      currentPage: document.pageCount > 0
-          ? _request.page.clamp(1, document.pageCount).toInt()
-          : (_request.page < 1 ? 1 : _request.page),
+      currentPage: targetPage,
     );
 
-    final result = await ref
-        .read(pdfReaderRepositoryProvider)
-        .loadPdf(
-          userId: userId,
-          documentId: _request.documentId,
-          isSessionCurrent: () => _sessionIsCurrent,
+    final preferSinglePagePreview =
+        _request.excerpt?.trim().isNotEmpty == true ||
+        _request.chunkId?.trim().isNotEmpty == true;
+    final readerRepository = ref.read(pdfReaderRepositoryProvider);
+    final chunkFuture = _request.chunkId?.trim().isNotEmpty == true
+        ? readerRepository.loadChunkContent(
+            documentId: _request.documentId,
+            chunkId: _request.chunkId!.trim(),
+          )
+        : Future<String?>.value(null);
+
+    if (preferSinglePagePreview) {
+      final previewResult = await readerRepository.loadPdfPage(
+        userId: userId,
+        documentId: _request.documentId,
+        page: targetPage,
+        isSessionCurrent: () => _sessionIsCurrent,
+      );
+      if (!_sessionIsCurrent) return;
+      final loaded = previewResult.dataOrNull;
+      if (loaded != null) {
+        final fullChunkText = await chunkFuture;
+        if (!_sessionIsCurrent) return;
+        state = state.copyWith(
+          file: loaded.file,
+          highlightChunkContent: fullChunkText,
+          isPreviewMode: loaded.isSinglePagePreview,
+          isLoading: false,
         );
+        return;
+      }
+      // Fall back to full PDF if single-page preview endpoint is unavailable
+      // (e.g., older backend) instead of failing immediately.
+      if (previewResult.errorOrNull is UnauthorizedError ||
+          previewResult.errorOrNull is SessionChangedError) {
+        state = state.copyWith(
+          isLoading: false,
+          error: previewResult.errorOrNull,
+        );
+        return;
+      }
+    }
+
+    final result = await readerRepository.loadPdf(
+      userId: userId,
+      documentId: _request.documentId,
+      isSessionCurrent: () => _sessionIsCurrent,
+    );
     if (!_sessionIsCurrent) return;
     final file = result.dataOrNull;
     if (file == null) {
       state = state.copyWith(isLoading: false, error: result.errorOrNull);
       return;
     }
-    state = state.copyWith(file: file, isLoading: false);
+    final fullChunkText = await chunkFuture;
+    if (!_sessionIsCurrent) return;
+    state = state.copyWith(
+      file: file,
+      highlightChunkContent: fullChunkText,
+      isPreviewMode: false,
+      isLoading: false,
+    );
   }
 
   bool get _sessionIsCurrent {

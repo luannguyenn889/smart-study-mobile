@@ -51,7 +51,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       case OpenLibraryEvent():
         context.go(LibraryRoutes.library);
       case OpenCourseDetailEvent(:final courseId):
-        context.pushNamed(
+        context.goNamed(
           LibraryRoutes.courseDetailsName,
           pathParameters: <String, String>{'courseId': courseId},
         );

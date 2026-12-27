@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import fitz
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -80,6 +81,68 @@ def get_document_file(
     if not file_path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="PDF file not found")
     return FileResponse(file_path, media_type="application/pdf", filename=doc.filename)
+
+
+@router.get("/{document_id}/pages/{page}/pdf")
+def get_document_page_pdf(
+    document_id: str,
+    page: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if page < 1:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Page number must be >= 1",
+        )
+
+    doc = DocumentRepository(db).get_for_user(document_id, current_user.id)
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+    file_path = Path(doc.storage_path)
+    if not file_path.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="PDF file not found")
+
+    with fitz.open(file_path) as src_pdf:
+        if src_pdf.page_count < 1:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="PDF has no pages",
+            )
+        target_index = min(page, src_pdf.page_count) - 1
+        with fitz.open() as single_pdf:
+            single_pdf.insert_pdf(src_pdf, from_page=target_index, to_page=target_index)
+            pdf_bytes = single_pdf.tobytes()
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="page_{target_index + 1}.pdf"'},
+    )
+
+
+@router.get("/{document_id}/chunks/{chunk_id}")
+def get_document_chunk(
+    document_id: str,
+    chunk_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    chunk = DocumentRepository(db).get_chunk_for_user(
+        document_id=document_id,
+        chunk_id=chunk_id,
+        user_id=current_user.id,
+    )
+    if not chunk:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chunk not found")
+    return {
+        "id": chunk.id,
+        "document_id": chunk.document_id,
+        "page_number": chunk.page_number,
+        "chunk_index": chunk.chunk_index,
+        "content": chunk.content,
+    }
 
 
 @router.post("/{document_id}/reindex", response_model=DocumentResponse, status_code=status.HTTP_202_ACCEPTED)
