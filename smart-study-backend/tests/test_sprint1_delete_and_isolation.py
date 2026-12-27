@@ -180,6 +180,7 @@ def test_two_accounts_strict_data_isolation(client: TestClient):
     assert file_resp.status_code == 200
     assert file_resp.headers["content-type"] == "application/pdf"
     assert file_resp.content.startswith(b"%PDF-")
+    assert client.get(f"/api/v1/documents/{doc_a}/file").status_code == 401
     assert client.get(f"/api/v1/documents/{doc_a}/file", headers=headers_b).status_code == 404
 
     # User B lists must be empty
@@ -216,6 +217,33 @@ def test_two_accounts_strict_data_isolation(client: TestClient):
 
     # Data of A must still exist untouched
     assert _doc_exists(doc_a)
+
+
+def test_pdf_file_endpoint_returns_not_found_when_storage_file_is_missing(
+    client: TestClient,
+):
+    headers = _register_and_auth(client, "missing_pdf@example.com", "Missing PDF")
+    course_id = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"name": "Missing file test"},
+    ).json()["id"]
+    document_id = _upload_pdf(
+        client,
+        headers,
+        course_id,
+        "missing.pdf",
+        ["PDF file will be removed before download."],
+    )
+    Path(_get_doc_storage_path(document_id)).unlink()
+
+    response = client.get(
+        f"/api/v1/documents/{document_id}/file",
+        headers=headers,
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "PDF file not found"
 
 
 def test_upload_enforces_pdf_header_empty_and_exact_size_limit(client: TestClient):
