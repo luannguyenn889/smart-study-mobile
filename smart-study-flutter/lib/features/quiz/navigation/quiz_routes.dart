@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/designsystem/designsystem.dart';
+import '../../courses/navigation/library_routes.dart';
 import '../data/quiz_models.dart';
 import '../presentation/quiz_hub_screen.dart';
 import '../presentation/quiz_play_screen.dart';
@@ -15,16 +16,16 @@ typedef QuizOpenPdfPageCallback = void Function(
   String excerpt,
 );
 
-/// Override this provider once the shared PDF Reader route is integrated.
+/// Opens the shared PDF Reader from a quiz citation.
 final quizOpenPdfPageProvider = Provider<QuizOpenPdfPageCallback>(
   (ref) => (context, documentId, page, excerpt) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Mở tài liệu $documentId tại trang $page.'),
-        ),
-      );
+    context.push<void>(
+      LibraryRoutes.readerLocation(
+        documentId: documentId,
+        page: page,
+        excerpt: excerpt,
+      ),
+    );
   },
 );
 
@@ -41,11 +42,13 @@ abstract final class QuizRoutes {
     String? courseId,
     String? documentId,
     String? topic,
+    int? page,
   }) {
     final params = <String, String>{
       if (courseId != null && courseId.isNotEmpty) 'courseId': courseId,
       if (documentId != null && documentId.isNotEmpty) 'documentId': documentId,
       if (topic != null && topic.trim().isNotEmpty) 'topic': topic.trim(),
+      if (page != null && page > 0) 'page': '$page',
     };
     if (params.isEmpty) return quiz;
     return Uri(path: quiz, queryParameters: params).toString();
@@ -60,18 +63,17 @@ List<RouteBase> buildQuizRoutes() {
         initialCourseId: state.uri.queryParameters['courseId'],
         initialDocumentId: state.uri.queryParameters['documentId'],
         initialTopic: state.uri.queryParameters['topic'],
+        initialPage: int.tryParse(state.uri.queryParameters['page'] ?? ''),
       ),
       routes: <RouteBase>[
         GoRoute(
           path: QuizRoutes.playSegment,
           builder: (context, state) {
             final quizId = state.pathParameters['quizId']!;
-            final initialQuiz =
-                state.extra is QuizModel ? state.extra as QuizModel : null;
-            return QuizPlayScreen(
-              quizId: quizId,
-              initialQuiz: initialQuiz,
-            );
+            final initialQuiz = state.extra is QuizModel
+                ? state.extra as QuizModel
+                : null;
+            return QuizPlayScreen(quizId: quizId, initialQuiz: initialQuiz);
           },
         ),
         GoRoute(
@@ -86,8 +88,7 @@ List<RouteBase> buildQuizRoutes() {
               body: EmptyStateView(
                 icon: Icons.fact_check_outlined,
                 title: 'Không có dữ liệu kết quả',
-                description:
-                    'Vui lòng chọn hoặc làm lại bài trắc nghiệm từ màn Luyện tập.',
+                description: 'Vui lòng chọn hoặc làm lại bài trắc nghiệm từ màn Luyện tập.',
                 actionLabel: 'Về Luyện tập',
                 onAction: () => context.go(QuizRoutes.quiz),
               ),

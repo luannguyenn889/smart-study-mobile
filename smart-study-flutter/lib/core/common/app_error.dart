@@ -66,7 +66,8 @@ sealed class AppError {
         );
       case 401:
         return UnauthorizedError(
-          message: serverDetail ?? 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.',
+          message:
+              serverDetail ?? 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.',
           statusCode: 401,
         );
       case 403:
@@ -79,9 +80,7 @@ sealed class AppError {
           message: serverDetail ?? 'Không tìm thấy dữ liệu yêu cầu.',
         );
       case 409:
-        return ConflictError(
-          message: serverDetail ?? 'Dữ liệu đã tồn tại.',
-        );
+        return ConflictError(message: serverDetail ?? 'Dữ liệu đã tồn tại.');
       case 413:
         return PayloadTooLargeError(
           message: serverDetail ?? 'Tệp vượt quá dung lượng tối đa 20 MB.',
@@ -89,7 +88,8 @@ sealed class AppError {
       case 503:
         return ServiceUnavailableError(
           message:
-              serverDetail ?? 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại.',
+              serverDetail ??
+              'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại.',
         );
       default:
         if (statusCode != null && statusCode >= 500) {
@@ -122,7 +122,8 @@ sealed class AppError {
   }
 
   @override
-  String toString() => '$runtimeType(statusCode: $statusCode, message: $message)';
+  String toString() =>
+      '$runtimeType(statusCode: $statusCode, message: $message)';
 }
 
 final class NetworkError extends AppError {
@@ -134,38 +135,34 @@ final class NetworkError extends AppError {
 }
 
 final class UnauthorizedError extends AppError {
-  const UnauthorizedError({
-    required super.message,
-    super.statusCode = 401,
-  });
+  const UnauthorizedError({required super.message, super.statusCode = 401});
 }
 
 final class ConflictError extends AppError {
-  const ConflictError({
-    required super.message,
-    super.statusCode = 409,
-  });
+  const ConflictError({required super.message, super.statusCode = 409});
 }
 
 final class ValidationError extends AppError {
-  const ValidationError({
-    required super.message,
-    super.statusCode = 400,
-  });
+  const ValidationError({required super.message, super.statusCode = 400});
 }
 
 final class NotFoundError extends AppError {
-  const NotFoundError({
-    required super.message,
-    super.statusCode = 404,
-  });
+  const NotFoundError({required super.message, super.statusCode = 404});
+}
+
+final class InvalidPdfError extends AppError {
+  const InvalidPdfError({super.message = 'Tệp PDF không hợp lệ hoặc bị hỏng.'})
+    : super(isRetryable: false);
+}
+
+final class SessionChangedError extends AppError {
+  const SessionChangedError({
+    super.message = 'Phiên đăng nhập đã thay đổi. Vui lòng mở lại tài liệu.',
+  }) : super(isRetryable: false);
 }
 
 final class PayloadTooLargeError extends AppError {
-  const PayloadTooLargeError({
-    required super.message,
-    super.statusCode = 413,
-  });
+  const PayloadTooLargeError({required super.message, super.statusCode = 413});
 }
 
 final class ServiceUnavailableError extends AppError {
@@ -177,8 +174,5 @@ final class ServiceUnavailableError extends AppError {
 }
 
 final class UnknownError extends AppError {
-  const UnknownError({
-    required super.message,
-    super.statusCode,
-  });
+  const UnknownError({required super.message, super.statusCode});
 }

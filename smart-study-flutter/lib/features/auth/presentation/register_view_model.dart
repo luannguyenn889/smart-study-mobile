@@ -126,10 +126,7 @@ class RegisterViewModel extends AutoDisposeNotifier<RegisterUiState> {
   Future<void> submitGoogleSignIn() async {
     if (state.isBusy) return;
 
-    state = state.copyWith(
-      isGoogleSubmitting: true,
-      clearGeneralError: true,
-    );
+    state = state.copyWith(isGoogleSubmitting: true, clearGeneralError: true);
 
     final googleService = ref.read(googleSignInServiceProvider);
     final googleResult = await googleService.signIn();
@@ -150,15 +147,19 @@ class RegisterViewModel extends AutoDisposeNotifier<RegisterUiState> {
         final result = await repo.loginWithGoogle(idToken: idToken);
         switch (result) {
           case Success<AuthUser>(:final data):
+            await ref
+                .read(sessionControllerProvider.notifier)
+                .onAuthenticated(data);
             state = state.copyWith(isGoogleSubmitting: false);
-            ref.read(sessionControllerProvider.notifier).onAuthenticated(data);
             _events.emit(const NavigateAfterLogin());
           case Failure<AuthUser>(:final error):
             state = state.copyWith(
               isGoogleSubmitting: false,
               generalError: error.message,
             );
-            _events.emit(ShowAuthMessage(message: error.message, isError: true));
+            _events.emit(
+              ShowAuthMessage(message: error.message, isError: true),
+            );
         }
     }
   }
@@ -170,5 +171,5 @@ class RegisterViewModel extends AutoDisposeNotifier<RegisterUiState> {
 
 final registerViewModelProvider =
     AutoDisposeNotifierProvider<RegisterViewModel, RegisterUiState>(
-  RegisterViewModel.new,
-);
+      RegisterViewModel.new,
+    );

@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/ai/ai_widgets.dart';
+import '../../courses/navigation/library_routes.dart';
 import '../data/models/citation_item.dart';
 import '../data/tutor_repository.dart';
 import 'ai_prep_demo_view_model.dart';
@@ -53,10 +55,7 @@ class _AiPrepDemoScreenState extends State<AiPrepDemoScreen> {
         );
       case ShowFeedbackMessageEvent(:final message):
         messenger.showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            content: Text(message),
-          ),
+          SnackBar(behavior: SnackBarBehavior.floating, content: Text(message)),
         );
     }
   }
@@ -79,7 +78,19 @@ class _AiPrepDemoScreenState extends State<AiPrepDemoScreen> {
     showCitationBottomSheet(
       context,
       citation: citation,
-      onOpenPage: (_, __, ___) => _viewModel.onOpenCitationPage(citation),
+      onOpenPage: (documentId, page, excerpt) {
+        _viewModel.onOpenCitationPage(citation);
+        Navigator.of(context).pop();
+        unawaited(
+          context.push<void>(
+            LibraryRoutes.readerLocation(
+              documentId: documentId,
+              page: page,
+              excerpt: excerpt,
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -289,8 +300,8 @@ class _SelectedContextCard extends StatelessWidget {
     final docSummary = selectedDocs.isEmpty
         ? 'Chưa có tài liệu READY'
         : selectedDocs.length == 1
-            ? selectedDocs.first.filename
-            : '${selectedDocs.length} tài liệu PDF đã sẵn sàng';
+        ? selectedDocs.first.filename
+        : '${selectedDocs.length} tài liệu PDF đã sẵn sàng';
 
     return Material(
       color: colorScheme.surface,
