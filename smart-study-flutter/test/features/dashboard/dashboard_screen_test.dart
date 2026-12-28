@@ -4,6 +4,7 @@ import 'package:smart_study_flutter/core/designsystem/designsystem.dart';
 import 'package:smart_study_flutter/features/courses/data/course_model.dart';
 import 'package:smart_study_flutter/features/dashboard/presentation/dashboard_screen.dart';
 import 'package:smart_study_flutter/features/dashboard/presentation/dashboard_ui_state.dart';
+import 'package:smart_study_flutter/features/progress/data/progress_models.dart';
 
 import '../../helpers/widget_test_harness.dart';
 
@@ -28,6 +29,8 @@ Future<void> _pumpDashboard(
   VoidCallback? onOpenTutor,
   VoidCallback? onOpenQuiz,
   VoidCallback? onOpenLibrary,
+  VoidCallback? onOpenFlashcards,
+  VoidCallback? onOpenProgress,
   ValueChanged<String>? onOpenCourse,
   Future<void> Function()? onRefresh,
 }) async {
@@ -54,6 +57,8 @@ Future<void> _pumpDashboard(
           onOpenTutor: onOpenTutor ?? () {},
           onOpenQuiz: onOpenQuiz ?? () {},
           onOpenLibrary: onOpenLibrary ?? () {},
+          onOpenFlashcards: onOpenFlashcards ?? () {},
+          onOpenProgress: onOpenProgress ?? () {},
           onOpenCourse: onOpenCourse ?? (_) {},
         ),
       ),
@@ -128,10 +133,12 @@ void main() {
       });
 
       testWidgets(
-        'renders at most 3 courses when given 5, and triggers Tutor/Quiz/Course actions',
+        'renders at most 3 courses when given 5, shows real streak/due cards, and triggers actions',
         (tester) async {
           var tutorTapped = false;
           var quizTapped = false;
+          var flashcardsTapped = false;
+          var progressTapped = false;
           String? openedCourseId;
 
           await _pumpDashboard(
@@ -141,13 +148,31 @@ void main() {
               hasLoaded: true,
               courses: List<CourseModel>.generate(5, (i) => _course(i + 1)),
               documentCounts: const <String, int>{'c-1': 2, 'c-2': 1},
+              progressSummary: const ProgressSummaryModel(
+                streakDays: 6,
+                averageQuizScore: 85.0,
+                totalQuizzesTaken: 3,
+                totalStudyHours: 1.5,
+                dueFlashcardsCount: 4,
+              ),
+              dueFlashcardsCount: 4,
             ),
             onOpenTutor: () => tutorTapped = true,
             onOpenQuiz: () => quizTapped = true,
+            onOpenFlashcards: () => flashcardsTapped = true,
+            onOpenProgress: () => progressTapped = true,
             onOpenCourse: (id) => openedCourseId = id,
           );
 
           expect(tester.takeException(), isNull);
+          expect(find.text('6 ngày streak'), findsOneWidget);
+          expect(find.text('85%'), findsOneWidget);
+
+          await tester.tap(
+            find.byKey(const ValueKey<String>('dashboard_progress_card')),
+          );
+          await tester.pump();
+          expect(progressTapped, isTrue);
 
           // Kiểm tra touch target nút Hỏi ngay ≥ 48dp.
           final tutorButton = find.byKey(
@@ -172,7 +197,7 @@ void main() {
           await tester.pump();
           expect(openedCourseId, 'c-1');
 
-          // Cuộn xuống bấm Quiz nhanh.
+          // Cuộn xuống bấm Quiz nhanh & Flashcards.
           final quizCard = find.byKey(
             const ValueKey<String>('dashboard_open_quiz_card'),
           );
@@ -182,6 +207,17 @@ void main() {
           await tester.tap(quizCard);
           await tester.pump();
           expect(quizTapped, isTrue);
+
+          final flashcardsCard = find.byKey(
+            const ValueKey<String>('dashboard_open_flashcards_card'),
+          );
+          await tester.scrollUntilVisible(flashcardsCard, 200);
+          await tester.ensureVisible(flashcardsCard);
+          await tester.pumpAndSettle();
+          expect(find.text('4 thẻ đến hạn hôm nay'), findsOneWidget);
+          await tester.tap(flashcardsCard);
+          await tester.pump();
+          expect(flashcardsTapped, isTrue);
         },
       );
     });
