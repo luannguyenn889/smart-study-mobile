@@ -7,6 +7,7 @@ import 'package:smart_study_flutter/features/courses/data/course_model.dart';
 import 'package:smart_study_flutter/features/dashboard/data/dashboard_repository.dart';
 import 'package:smart_study_flutter/features/dashboard/presentation/dashboard_event.dart';
 import 'package:smart_study_flutter/features/dashboard/presentation/dashboard_view_model.dart';
+import 'package:smart_study_flutter/features/progress/data/progress_models.dart';
 
 import '../../helpers/fakes.dart';
 
@@ -114,7 +115,36 @@ void main() {
     expect(state.errorMessage, 'Mất kết nối mạng');
   });
 
-  test('emits one-shot navigation events for Tutor, Quiz, Library, and Course',
+  test('loads progress summary, streak, and due flashcards count', () async {
+    final repo = _FakeDashboardRepository()
+      ..refreshResult = Success<DashboardData>(
+        DashboardData(
+          courses: <CourseModel>[_makeCourse(1)],
+          documentCounts: const <String, int>{'course-1': 3},
+          progressSummary: const ProgressSummaryModel(
+            streakDays: 5,
+            averageQuizScore: 88.0,
+            totalQuizzesTaken: 4,
+            totalStudyHours: 2.5,
+            dueFlashcardsCount: 7,
+          ),
+          dueFlashcardsCount: 7,
+        ),
+      );
+    final container = createContainer(repo);
+    addTearDown(container.dispose);
+
+    await container.read(dashboardViewModelProvider.notifier).load();
+    final state = container.read(dashboardViewModelProvider);
+
+    expect(state.streakDays, 5);
+    expect(state.averageQuizScore, 88.0);
+    expect(state.totalQuizzesTaken, 4);
+    expect(state.totalStudyHours, 2.5);
+    expect(state.dueFlashcardsCount, 7);
+  });
+
+  test('emits one-shot navigation events for Tutor, Quiz, Library, Flashcards, Progress, and Course',
       () async {
     final repo = _FakeDashboardRepository();
     final container = createContainer(repo);
@@ -128,13 +158,17 @@ void main() {
     vm.onOpenTutor();
     vm.onOpenQuiz();
     vm.onOpenLibrary();
+    vm.onOpenFlashcards();
+    vm.onOpenProgress();
     vm.onOpenCourse('course-42');
     await Future<void>.delayed(Duration.zero);
 
-    expect(received.length, 4);
+    expect(received.length, 6);
     expect(received[0], isA<OpenTutorEvent>());
     expect(received[1], isA<OpenQuizEvent>());
     expect(received[2], isA<OpenLibraryEvent>());
-    expect((received[3] as OpenCourseDetailEvent).courseId, 'course-42');
+    expect(received[3], isA<OpenFlashcardsEvent>());
+    expect(received[4], isA<OpenProgressEvent>());
+    expect((received[5] as OpenCourseDetailEvent).courseId, 'course-42');
   });
 }

@@ -18,6 +18,8 @@ import 'package:smart_study_flutter/features/dashboard/data/dashboard_repository
 import 'package:smart_study_flutter/features/dashboard/navigation/dashboard_routes.dart';
 import 'package:smart_study_flutter/features/documents/data/document_model.dart';
 import 'package:smart_study_flutter/features/documents/data/document_repository.dart';
+import 'package:smart_study_flutter/features/progress/data/progress_models.dart';
+import 'package:smart_study_flutter/features/progress/data/progress_repository.dart';
 import 'package:smart_study_flutter/features/progress/navigation/progress_routes.dart';
 import 'package:smart_study_flutter/features/quiz/data/quiz_models.dart';
 import 'package:smart_study_flutter/features/quiz/data/quiz_repository.dart';
@@ -129,6 +131,15 @@ class _EmptyDashboardRepository implements DashboardRepository {
       const Success<DashboardData>(DashboardData());
 }
 
+class _StubProgressRepository implements ProgressRepository {
+  @override
+  Future<ProgressSummaryModel?> readCached(String userId) async => null;
+
+  @override
+  Future<Result<ProgressSummaryModel>> refresh(String userId) async =>
+      const Success<ProgressSummaryModel>(ProgressSummaryModel());
+}
+
 void main() {
   testWidgets(
     'Unauthenticated user trying private routes is redirected to Login',
@@ -202,6 +213,8 @@ void main() {
           quizRepositoryProvider.overrideWithValue(_StubQuizRepository()),
           dashboardRepositoryProvider
               .overrideWithValue(_EmptyDashboardRepository()),
+          progressRepositoryProvider
+              .overrideWithValue(_StubProgressRepository()),
         ],
       );
       addTearDown(container.dispose);
@@ -236,7 +249,7 @@ void main() {
 
       await tester.tap(find.text('Tiến độ'));
       await tester.pumpAndSettle();
-      expect(find.text('Theo dõi tiến độ học tập'), findsOneWidget);
+      expect(find.text('Tiến độ học tập'), findsOneWidget);
 
       await tester.tap(find.text('Cá nhân'));
       await tester.pumpAndSettle();

@@ -9,13 +9,14 @@ import '../../../core/designsystem/designsystem.dart';
 import '../../courses/data/course_model.dart';
 import '../../courses/navigation/library_routes.dart';
 import '../../flashcards/navigation/flashcards_routes.dart';
+import '../../progress/navigation/progress_routes.dart';
 import '../../quiz/navigation/quiz_routes.dart';
 import '../../tutor/navigation/tutor_routes.dart';
 import 'dashboard_event.dart';
 import 'dashboard_ui_state.dart';
 import 'dashboard_view_model.dart';
 
-/// Màn Trang chủ học tập (Sprint 2 – TV2).
+/// Màn Trang chủ học tập (TV2 – đã nối dữ liệu thật cho Sprint 3).
 /// Lớp này chỉ đọc state từ ViewModel và xử lý sự kiện điều hướng một lần.
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -51,8 +52,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         context.go(QuizRoutes.quiz);
       case OpenLibraryEvent():
         context.go(LibraryRoutes.library);
+      case OpenFlashcardsEvent():
+        context.push(FlashcardsRoutes.root);
+      case OpenProgressEvent():
+        context.go(ProgressRoutes.progress);
       case OpenCourseDetailEvent(:final courseId):
-        context.goNamed(
+        context.pushNamed(
           LibraryRoutes.courseDetailsName,
           pathParameters: <String, String>{'courseId': courseId},
         );
@@ -71,8 +76,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       onRefresh: viewModel.load,
       onOpenTutor: viewModel.onOpenTutor,
       onOpenQuiz: viewModel.onOpenQuiz,
-      onOpenFlashcards: () => context.push(FlashcardsRoutes.root),
       onOpenLibrary: viewModel.onOpenLibrary,
+      onOpenFlashcards: viewModel.onOpenFlashcards,
+      onOpenProgress: viewModel.onOpenProgress,
       onOpenCourse: viewModel.onOpenCourse,
     );
   }
@@ -82,7 +88,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 /// Bố cục gồm 3 khối ưu tiên theo `design-rule.md`:
 /// 1. Lời chào & Card tiến độ 7 ngày gần nhất
 /// 2. Banner gọi nhanh AI Gia sư
-/// 3. Tiếp tục học (tối đa 3 môn) & Ôn tập hôm nay
+/// 3. Tiếp tục học (tối đa 3 môn) & Ôn tập hôm nay (Quiz + Flashcards)
 class DashboardContent extends StatelessWidget {
   const DashboardContent({
     super.key,
@@ -91,9 +97,10 @@ class DashboardContent extends StatelessWidget {
     required this.onRefresh,
     required this.onOpenTutor,
     required this.onOpenQuiz,
-    this.onOpenFlashcards,
     required this.onOpenLibrary,
     required this.onOpenCourse,
+    this.onOpenFlashcards,
+    this.onOpenProgress,
   });
 
   final String userName;
@@ -101,8 +108,9 @@ class DashboardContent extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final VoidCallback onOpenTutor;
   final VoidCallback onOpenQuiz;
-  final VoidCallback? onOpenFlashcards;
   final VoidCallback onOpenLibrary;
+  final VoidCallback? onOpenFlashcards;
+  final VoidCallback? onOpenProgress;
   final ValueChanged<String> onOpenCourse;
 
   @override
@@ -123,7 +131,10 @@ class DashboardContent extends StatelessWidget {
             children: <Widget>[
               _GreetingHeader(userName: userName),
               const SizedBox(height: AppSpacing.lg),
-              const _WeeklyProgressWaitingCard(),
+              _WeeklyProgressCard(
+                uiState: uiState,
+                onTap: onOpenProgress,
+              ),
               const SizedBox(height: AppSpacing.lg),
               _AiTutorBanner(onOpenTutor: onOpenTutor),
               const SizedBox(height: AppSpacing.xl),
@@ -135,6 +146,7 @@ class DashboardContent extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xl),
               _TodayPracticeSection(
+                dueFlashcardsCount: uiState.dueFlashcardsCount,
                 onOpenQuiz: onOpenQuiz,
                 onOpenFlashcards: onOpenFlashcards,
               ),
@@ -204,17 +216,30 @@ class _GreetingHeader extends StatelessWidget {
   }
 }
 
-/// Khối 1: Card tiến độ 7 ngày gần nhất (trạng thái chờ thống kê thật ở Sprint 3).
-class _WeeklyProgressWaitingCard extends StatelessWidget {
-  const _WeeklyProgressWaitingCard();
+/// Khối 1: Card tiến độ 7 ngày gần nhất nối dữ liệu thật từ `GET /progress/summary`.
+class _WeeklyProgressCard extends StatelessWidget {
+  const _WeeklyProgressCard({required this.uiState, this.onTap});
+
+  final DashboardUiState uiState;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final semantic = SmartStudySemanticColors.of(context);
+    final summary = uiState.progressSummary;
+    final streakDays = uiState.streakDays;
+    final scoreText = uiState.totalQuizzesTaken > 0
+        ? '${uiState.averageQuizScore.toStringAsFixed(0)}%'
+        : 'Chưa có';
+    final durationText = uiState.totalStudyHours != null
+        ? '${uiState.totalStudyHours!.toStringAsFixed(1)} giờ học'
+        : 'Chưa có dữ liệu thời lượng';
 
     return SmartStudyCard(
+      key: const ValueKey<String>('dashboard_progress_card'),
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -227,25 +252,25 @@ class _WeeklyProgressWaitingCard extends StatelessWidget {
                     vertical: AppSpacing.xs,
                   ),
                   decoration: BoxDecoration(
-                    color: semantic.infoContainer,
+                    color: semantic.warningContainer,
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Icon(
-                        Icons.insights_rounded,
+                        Icons.local_fire_department_rounded,
                         size: 16,
-                        color: semantic.onInfoContainer,
+                        color: semantic.onWarningContainer,
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       Flexible(
                         child: Text(
-                          'Tiến độ 7 ngày gần nhất',
+                          '$streakDays ngày streak',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: textTheme.labelSmall?.copyWith(
-                            color: semantic.onInfoContainer,
+                            color: semantic.onWarningContainer,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -254,20 +279,55 @@ class _WeeklyProgressWaitingCard extends StatelessWidget {
                   ),
                 ),
               ),
+              const Spacer(),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: AppIconSize.md,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          Text(
-            'Chưa có dữ liệu thống kê',
-            style: textTheme.titleMedium,
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  'Tiến độ 7 ngày gần nhất',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                scoreText,
+                style: textTheme.titleMedium?.copyWith(
+                  color: colorScheme.primary,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Chuỗi ngày học, điểm trung bình và biểu đồ 7 ngày gần nhất sẽ cập nhật khi tích hợp API Tiến độ ở Sprint 3.',
+            summary == null
+                ? 'Đang đồng bộ thống kê học tập...'
+                : '${uiState.totalQuizzesTaken} bài quiz • $durationText',
             style: textTheme.bodyMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
           ),
+          if (summary != null && uiState.totalQuizzesTaken > 0) ...<Widget>[
+            const SizedBox(height: AppSpacing.md),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              child: LinearProgressIndicator(
+                value: (uiState.averageQuizScore / 100).clamp(0.0, 1.0),
+                minHeight: 8,
+                backgroundColor: colorScheme.outlineVariant,
+                color: colorScheme.primary,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -436,8 +496,7 @@ class _DashboardCourseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final accentColor =
-        _parseHexColor(course.colorHex) ?? colorScheme.primary;
+    final accentColor = _parseHexColor(course.colorHex) ?? colorScheme.primary;
     final description = course.description?.trim() ?? '';
     final metadata = description.isNotEmpty
         ? '$description • $documentCount tài liệu'
@@ -533,10 +592,7 @@ class _InlineRefreshErrorBanner extends StatelessWidget {
               ),
             ),
           ),
-          TextButton(
-            onPressed: onRetry,
-            child: const Text('Thử lại'),
-          ),
+          TextButton(onPressed: onRetry, child: const Text('Thử lại')),
         ],
       ),
     );
@@ -546,10 +602,12 @@ class _InlineRefreshErrorBanner extends StatelessWidget {
 /// Khối 3B: Ôn tập hôm nay (Quiz nhanh & Flashcards đến hạn).
 class _TodayPracticeSection extends StatelessWidget {
   const _TodayPracticeSection({
+    required this.dueFlashcardsCount,
     required this.onOpenQuiz,
     this.onOpenFlashcards,
   });
 
+  final int dueFlashcardsCount;
   final VoidCallback onOpenQuiz;
   final VoidCallback? onOpenFlashcards;
 
@@ -609,7 +667,7 @@ class _TodayPracticeSection extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         SmartStudyCard(
-          key: const ValueKey<String>('dashboard_flashcards_coming_soon_card'),
+          key: const ValueKey<String>('dashboard_open_flashcards_card'),
           onTap: onOpenFlashcards,
           child: Row(
             children: <Widget>[
@@ -634,7 +692,9 @@ class _TodayPracticeSection extends StatelessWidget {
                     Text('Flashcards cần nhớ', style: textTheme.titleMedium),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      'Tạo thẻ và ôn tập lặp lại ngắt quãng SM-2',
+                      dueFlashcardsCount > 0
+                          ? '$dueFlashcardsCount thẻ đến hạn hôm nay'
+                          : 'Chưa có thẻ đến hạn hôm nay',
                       style: textTheme.labelSmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
