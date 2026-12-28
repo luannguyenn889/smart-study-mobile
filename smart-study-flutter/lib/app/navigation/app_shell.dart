@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/courses/presentation/library_view_model.dart';
 import '../../features/dashboard/presentation/dashboard_view_model.dart';
+import '../../features/progress/presentation/progress_view_model.dart';
 import '../../features/tutor/navigation/tutor_routes.dart';
 
 /// Khung điều hướng chính gồm Bottom `NavigationBar` 5 tab:
@@ -18,6 +19,7 @@ class AppShell extends ConsumerStatefulWidget {
   /// Chỉ số các tab cần tải lại dữ liệu khi chuyển sang.
   static const int homeTabIndex = 0;
   static const int libraryTabIndex = 1;
+  static const int progressTabIndex = 3;
 
   @override
   ConsumerState<AppShell> createState() => _AppShellState();
@@ -45,6 +47,14 @@ class _AppShellState extends ConsumerState<AppShell> {
       Future<void>.microtask(() {
         if (!mounted) return;
         unawaited(ref.read(dashboardViewModelProvider.notifier).load());
+      });
+    }
+
+    // Làm mới tiến độ học tập khi chuyển sang tab Tiến độ.
+    if (currentIndex == AppShell.progressTabIndex) {
+      Future<void>.microtask(() {
+        if (!mounted) return;
+        unawaited(ref.read(progressViewModelProvider.notifier).load());
       });
     }
 
