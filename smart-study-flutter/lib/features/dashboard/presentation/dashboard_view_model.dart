@@ -29,7 +29,7 @@ class DashboardViewModel extends AutoDisposeNotifier<DashboardUiState> {
     return const DashboardUiState();
   }
 
-  /// Tải danh sách môn từ cache cục bộ trước, sau đó làm mới từ API `GET /courses`.
+  /// Tải dữ liệu từ cache cục bộ trước, sau đó làm mới từ API thật.
   Future<void> load() async {
     final session = ref.read(sessionControllerProvider);
     if (!session.isAuthenticated || session.user == null) {
@@ -42,7 +42,6 @@ class DashboardViewModel extends AutoDisposeNotifier<DashboardUiState> {
     final userId = session.user!.id;
     final generation = session.sessionGeneration;
 
-    // Nếu vừa đổi sang tài khoản khác thì xóa sạch state cũ trước khi tải.
     if (_userId != null && _userId != userId) {
       state = const DashboardUiState(isLoading: true);
     }
@@ -51,18 +50,18 @@ class DashboardViewModel extends AutoDisposeNotifier<DashboardUiState> {
 
     state = state.copyWith(isLoading: !state.hasLoaded, clearError: true);
 
-    // Bước 1: Đọc cache cục bộ để hiển thị ngay nếu đã có dữ liệu.
     final cached = await _repository.readCached(userId);
     if (!_isCurrentSession(userId, generation)) return;
-    if (cached.courses.isNotEmpty) {
+    if (cached.courses.isNotEmpty || cached.progressSummary != null) {
       state = state.copyWith(
         courses: cached.courses,
         documentCounts: cached.documentCounts,
+        progressSummary: cached.progressSummary,
+        dueFlashcardsCount: cached.dueFlashcardsCount,
         hasLoaded: true,
       );
     }
 
-    // Bước 2: Gọi API thật để cập nhật mới nhất.
     final result = await _repository.refresh(userId);
     if (!_isCurrentSession(userId, generation)) return;
 
@@ -71,6 +70,8 @@ class DashboardViewModel extends AutoDisposeNotifier<DashboardUiState> {
         state = state.copyWith(
           courses: data.courses,
           documentCounts: data.documentCounts,
+          progressSummary: data.progressSummary,
+          dueFlashcardsCount: data.dueFlashcardsCount,
           isLoading: false,
           hasLoaded: true,
           clearError: true,
@@ -95,6 +96,8 @@ class DashboardViewModel extends AutoDisposeNotifier<DashboardUiState> {
   void onOpenTutor() => _events.emit(const OpenTutorEvent());
   void onOpenQuiz() => _events.emit(const OpenQuizEvent());
   void onOpenLibrary() => _events.emit(const OpenLibraryEvent());
+  void onOpenFlashcards() => _events.emit(const OpenFlashcardsEvent());
+  void onOpenProgress() => _events.emit(const OpenProgressEvent());
   void onOpenCourse(String courseId) =>
       _events.emit(OpenCourseDetailEvent(courseId));
 }

@@ -16,6 +16,14 @@ final class OpenLibraryEvent extends DashboardEvent {
   const OpenLibraryEvent();
 }
 
+final class OpenFlashcardsEvent extends DashboardEvent {
+  const OpenFlashcardsEvent();
+}
+
+final class OpenProgressEvent extends DashboardEvent {
+  const OpenProgressEvent();
+}
+
 final class OpenCourseDetailEvent extends DashboardEvent {
   const OpenCourseDetailEvent(this.courseId);
 
