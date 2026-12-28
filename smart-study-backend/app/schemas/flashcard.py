@@ -7,6 +7,7 @@ class FlashcardGenerateRequest(BaseModel):
     course_id: str
     document_ids: list[str] | None = None
     num_cards: int = Field(default=5, ge=1, le=20)
+    topic: str | None = Field(default=None, max_length=200)
 
 
 class FlashcardResponse(BaseModel):

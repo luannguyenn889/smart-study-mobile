@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 /// 4 mức đánh giá lặp lại ngắt quãng SM-2 (`FlashcardReviewRequest.rating`).
@@ -27,17 +29,22 @@ class FlashcardGenerateRequest {
     required this.courseId,
     this.documentIds,
     this.numCards = 5,
+    this.topic,
   }) : assert(numCards >= 1 && numCards <= 20);
 
   final String courseId;
   final List<String>? documentIds;
   final int numCards;
+  final String? topic;
 
   Map<String, dynamic> toJson() {
+    final trimmedTopic = topic?.trim();
     return {
       'course_id': courseId,
       if (documentIds != null) 'document_ids': documentIds,
       'num_cards': numCards,
+      if (trimmedTopic != null && trimmedTopic.isNotEmpty)
+        'topic': trimmedTopic,
     };
   }
 
@@ -47,6 +54,7 @@ class FlashcardGenerateRequest {
       courseId: json['course_id'] as String,
       documentIds: rawDocIds?.map((e) => e as String).toList(growable: false),
       numCards: (json['num_cards'] as num?)?.toInt() ?? 5,
+      topic: json['topic'] as String?,
     );
   }
 
@@ -57,7 +65,8 @@ class FlashcardGenerateRequest {
             runtimeType == other.runtimeType &&
             courseId == other.courseId &&
             listEquals(documentIds, other.documentIds) &&
-            numCards == other.numCards;
+            numCards == other.numCards &&
+            topic == other.topic;
   }
 
   @override
@@ -65,6 +74,7 @@ class FlashcardGenerateRequest {
     courseId,
     documentIds == null ? null : Object.hashAll(documentIds!),
     numCards,
+    topic,
   );
 }
 
@@ -94,6 +104,32 @@ class FlashcardModel {
   final int intervalDays;
   final int repetitions;
   final DateTime nextReviewAt;
+
+  /// Dự đoán nhãn khoảng thời gian ôn tiếp theo khớp hàm `apply_spaced_repetition()` ở backend.
+  String estimateNextIntervalLabel(FlashcardRating rating) {
+    switch (rating) {
+      case FlashcardRating.again:
+        return '10 phút';
+      case FlashcardRating.hard:
+        final days = math.max(1, (math.max(1, intervalDays) * 1.2).round());
+        return '$days ngày';
+      case FlashcardRating.good:
+        final int days;
+        if (repetitions == 0) {
+          days = 1;
+        } else if (repetitions == 1) {
+          days = 6;
+        } else {
+          days = math.max(1, (intervalDays * easeFactor).round());
+        }
+        return '$days ngày';
+      case FlashcardRating.easy:
+        final days = repetitions == 0
+            ? 4
+            : math.max(2, (intervalDays * easeFactor * 1.3).round());
+        return '$days ngày';
+    }
+  }
 
   factory FlashcardModel.fromJson(Map<String, dynamic> json) {
     return FlashcardModel(
@@ -199,4 +235,57 @@ class FlashcardReviewRequest {
 
   @override
   int get hashCode => rating.hashCode;
+}
+
+/// Kết quả ôn một thẻ ghi nhớ sau khi gọi API `POST /flashcards/{id}/review`.
+@immutable
+class FlashcardReviewOutcome {
+  const FlashcardReviewOutcome({
+    required this.card,
+    required this.rating,
+    required this.updatedCard,
+  });
+
+  final FlashcardModel card;
+  final FlashcardRating rating;
+  final FlashcardModel updatedCard;
+
+  /// Nhãn ngắn gọn thể hiện lịch ôn tiếp theo vừa được cập nhật.
+  String get nextReviewSummary {
+    if (rating == FlashcardRating.again) {
+      return 'Ôn lại sau 10 phút';
+    }
+    final days = updatedCard.intervalDays;
+    return days <= 1 ? 'Ôn lại sau 1 ngày' : 'Ôn lại sau $days ngày';
+  }
+}
+
+/// Tổng kết một phiên ôn tập Flashcards để hiển thị trên `FlashcardSummaryScreen`.
+@immutable
+class FlashcardSessionSummary {
+  const FlashcardSessionSummary({
+    required this.totalReviewed,
+    required this.ratingCounts,
+    required this.outcomes,
+    this.courseId,
+    this.courseTitle,
+    this.elapsed = Duration.zero,
+  });
+
+  final int totalReviewed;
+  final Map<FlashcardRating, int> ratingCounts;
+  final List<FlashcardReviewOutcome> outcomes;
+  final String? courseId;
+  final String? courseTitle;
+  final Duration elapsed;
+
+  int countFor(FlashcardRating rating) => ratingCounts[rating] ?? 0;
+
+  /// Tỷ lệ thẻ đã nhớ (`good` + `easy`) trên tổng số thẻ ôn.
+  double get recallRate {
+    if (totalReviewed == 0) return 0;
+    final remembered =
+        countFor(FlashcardRating.good) + countFor(FlashcardRating.easy);
+    return (remembered / totalReviewed) * 100;
+  }
 }

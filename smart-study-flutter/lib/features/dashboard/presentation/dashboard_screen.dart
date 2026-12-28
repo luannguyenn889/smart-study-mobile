@@ -8,6 +8,7 @@ import '../../../core/common/session_controller.dart';
 import '../../../core/designsystem/designsystem.dart';
 import '../../courses/data/course_model.dart';
 import '../../courses/navigation/library_routes.dart';
+import '../../flashcards/navigation/flashcards_routes.dart';
 import '../../quiz/navigation/quiz_routes.dart';
 import '../../tutor/navigation/tutor_routes.dart';
 import 'dashboard_event.dart';
@@ -70,6 +71,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       onRefresh: viewModel.load,
       onOpenTutor: viewModel.onOpenTutor,
       onOpenQuiz: viewModel.onOpenQuiz,
+      onOpenFlashcards: () => context.push(FlashcardsRoutes.root),
       onOpenLibrary: viewModel.onOpenLibrary,
       onOpenCourse: viewModel.onOpenCourse,
     );
@@ -89,6 +91,7 @@ class DashboardContent extends StatelessWidget {
     required this.onRefresh,
     required this.onOpenTutor,
     required this.onOpenQuiz,
+    this.onOpenFlashcards,
     required this.onOpenLibrary,
     required this.onOpenCourse,
   });
@@ -98,6 +101,7 @@ class DashboardContent extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final VoidCallback onOpenTutor;
   final VoidCallback onOpenQuiz;
+  final VoidCallback? onOpenFlashcards;
   final VoidCallback onOpenLibrary;
   final ValueChanged<String> onOpenCourse;
 
@@ -130,7 +134,10 @@ class DashboardContent extends StatelessWidget {
                 onOpenCourse: onOpenCourse,
               ),
               const SizedBox(height: AppSpacing.xl),
-              _TodayPracticeSection(onOpenQuiz: onOpenQuiz),
+              _TodayPracticeSection(
+                onOpenQuiz: onOpenQuiz,
+                onOpenFlashcards: onOpenFlashcards,
+              ),
             ],
           ),
         ),
@@ -536,11 +543,15 @@ class _InlineRefreshErrorBanner extends StatelessWidget {
   }
 }
 
-/// Khối 3B: Ôn tập hôm nay (Quiz nhanh ở Sprint 2, Flashcards mở từ Sprint 3).
+/// Khối 3B: Ôn tập hôm nay (Quiz nhanh & Flashcards đến hạn).
 class _TodayPracticeSection extends StatelessWidget {
-  const _TodayPracticeSection({required this.onOpenQuiz});
+  const _TodayPracticeSection({
+    required this.onOpenQuiz,
+    this.onOpenFlashcards,
+  });
 
   final VoidCallback onOpenQuiz;
+  final VoidCallback? onOpenFlashcards;
 
   @override
   Widget build(BuildContext context) {
@@ -599,6 +610,7 @@ class _TodayPracticeSection extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         SmartStudyCard(
           key: const ValueKey<String>('dashboard_flashcards_coming_soon_card'),
+          onTap: onOpenFlashcards,
           child: Row(
             children: <Widget>[
               Container(
@@ -622,7 +634,7 @@ class _TodayPracticeSection extends StatelessWidget {
                     Text('Flashcards cần nhớ', style: textTheme.titleMedium),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      'Thẻ ghi nhớ đến hạn sẽ được mở ở Sprint 3',
+                      'Tạo thẻ và ôn tập lặp lại ngắt quãng SM-2',
                       style: textTheme.labelSmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -630,6 +642,14 @@ class _TodayPracticeSection extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onOpenFlashcards != null) ...<Widget>[
+                const SizedBox(width: AppSpacing.sm),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: AppIconSize.md,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ],
             ],
           ),
         ),
