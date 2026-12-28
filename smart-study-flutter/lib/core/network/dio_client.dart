@@ -9,6 +9,7 @@ abstract final class DioClient {
   static const Duration connectTimeout = Duration(seconds: 15);
   static const Duration receiveTimeout = Duration(seconds: 30);
   static const Duration sendTimeout = Duration(seconds: 30);
+  static const Duration aiReceiveTimeout = Duration(seconds: 90);
 
   static BaseOptions baseOptions({String? baseUrl}) {
     return BaseOptions(
