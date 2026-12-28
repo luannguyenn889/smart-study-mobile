@@ -42,6 +42,10 @@ class FakeTokenStorage implements TokenStorage {
 class FakePreferencesStorage implements PreferencesStorage {
   String? themeMode;
   bool seenOnboarding = false;
+  int dailyGoalMinutes = 30;
+  bool reminderEnabled = false;
+  String reminderTime = '20:00';
+  String languageCode = 'vi';
 
   @override
   Future<String?> getThemeMode() async => themeMode;
@@ -57,6 +61,38 @@ class FakePreferencesStorage implements PreferencesStorage {
   @override
   Future<void> setThemeMode(String mode) async {
     themeMode = mode;
+  }
+
+  @override
+  Future<int> getDailyGoalMinutes() async => dailyGoalMinutes;
+
+  @override
+  Future<void> setDailyGoalMinutes(int minutes) async {
+    dailyGoalMinutes = minutes;
+  }
+
+  @override
+  Future<bool> getReminderEnabled() async => reminderEnabled;
+
+  @override
+  Future<void> setReminderEnabled(bool enabled) async {
+    reminderEnabled = enabled;
+  }
+
+  @override
+  Future<String> getReminderTime() async => reminderTime;
+
+  @override
+  Future<void> setReminderTime(String hhmm) async {
+    reminderTime = hhmm;
+  }
+
+  @override
+  Future<String> getLanguageCode() async => languageCode;
+
+  @override
+  Future<void> setLanguageCode(String code) async {
+    languageCode = code;
   }
 }
 
