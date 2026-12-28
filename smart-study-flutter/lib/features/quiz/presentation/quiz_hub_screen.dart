@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/designsystem/designsystem.dart';
 import '../../../core/widgets/ai/ai_widgets.dart';
 import '../../courses/data/course_model.dart';
+import '../../flashcards/navigation/flashcards_routes.dart';
 import '../data/quiz_models.dart';
 import '../navigation/quiz_routes.dart';
 import 'quiz_config_view_model.dart';
@@ -189,6 +190,9 @@ class _QuizHubScreenState extends ConsumerState<QuizHubScreen> {
       onHistoryCourseFilterChanged: vm.setHistoryCourseFilter,
       onOpenQuiz: vm.openExistingQuiz,
       onDeleteQuiz: _confirmDeleteQuiz,
+      onOpenFlashcards: () => context.push(
+        FlashcardsRoutes.hubPath(courseId: uiState.selectedCourseId),
+      ),
     );
   }
 }
@@ -206,6 +210,7 @@ class QuizHubView extends StatelessWidget {
     this.onDifficultyChanged,
     this.onHistoryCourseFilterChanged,
     this.onDeleteQuiz,
+    this.onOpenFlashcards,
     this.topicController,
     super.key,
   });
@@ -221,6 +226,7 @@ class QuizHubView extends StatelessWidget {
   final ValueChanged<String?>? onHistoryCourseFilterChanged;
   final ValueChanged<QuizModel> onOpenQuiz;
   final ValueChanged<QuizModel>? onDeleteQuiz;
+  final VoidCallback? onOpenFlashcards;
   final TextEditingController? topicController;
 
   @override
@@ -232,6 +238,13 @@ class QuizHubView extends StatelessWidget {
             ? 'Luyện tập trắc nghiệm'
             : 'Nguồn từ tài liệu • Trang $readerPage',
         actions: <Widget>[
+          if (onOpenFlashcards != null)
+            IconButton(
+              key: const ValueKey('quiz_open_flashcards_button'),
+              tooltip: 'Thẻ ghi nhớ (Flashcards)',
+              onPressed: onOpenFlashcards,
+              icon: const Icon(Icons.style_rounded),
+            ),
           IconButton(
             tooltip: 'Làm mới',
             onPressed: uiState.isLoadingData ? null : onRefresh,

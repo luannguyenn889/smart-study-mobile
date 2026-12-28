@@ -25,6 +25,7 @@ async def generate_flashcards(
         course_id=payload.course_id,
         num_cards=payload.num_cards,
         document_ids=payload.document_ids,
+        topic=payload.topic,
     )
 
 

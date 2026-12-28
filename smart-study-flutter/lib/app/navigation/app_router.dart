@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,7 +12,6 @@ import '../../features/progress/navigation/progress_routes.dart';
 import '../../features/quiz/navigation/quiz_routes.dart';
 import '../../features/tutor/navigation/tutor_routes.dart';
 import 'app_shell.dart';
-import 'route_placeholder_screen.dart';
 
 /// Route mặc định sau khi đăng nhập từ Sprint 2 (mục 6 `sprint-1.md` & `sprint-2.md`).
 const String kPostLoginRoute = DashboardRoutes.home;
@@ -70,30 +68,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // Reader is a root-level route so Tutor and other tabs can open it.
       ...LibraryRoutes.rootRoutes,
 
-      // 3. Nhóm `flashcards` (TV4 - khai báo route sẵn cho Sprint 3)
-      GoRoute(
-        path: FlashcardsRoutes.root,
-        builder: (context, state) => const RoutePlaceholderScreen(
-          title: 'Thẻ ghi nhớ',
-          description: 'Tính năng tạo và ôn tập Flashcards sẽ có ở Sprint 3.',
-          icon: Icons.style_rounded,
-        ),
-      ),
-      GoRoute(
-        path: FlashcardsRoutes.review,
-        builder: (context, state) => const RoutePlaceholderScreen(
-          title: 'Ôn tập Flashcards',
-          description: 'Màn hình lật thẻ SM-2 sẽ được tích hợp ở Sprint 3.',
-          icon: Icons.flip_rounded,
-        ),
-      ),
-      GoRoute(
-        path: FlashcardsRoutes.summary,
-        builder: (context, state) => const RoutePlaceholderScreen(
-          title: 'Tổng kết ôn thẻ',
-          description: 'Màn hình tổng kết phiên ôn thẻ sẽ có ở Sprint 3.',
-          icon: Icons.fact_check_rounded,
-        ),
+      // 3. Nhóm `flashcards` (TV4 - Cụm 07 Flashcards & Spaced Repetition SM-2)
+      ...buildFlashcardsRoutes(
+        onNavigateToPdfReader: (context, documentId, page, excerpt) {
+          context.push<void>(
+            LibraryRoutes.readerLocation(
+              documentId: documentId,
+              page: page,
+              excerpt: excerpt,
+            ),
+          );
+        },
       ),
 
       // 4–8. Khung 5 tab dùng IndexedStack để giữ state khi chuyển tab.
