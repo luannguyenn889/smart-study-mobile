@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/navigation/app_router.dart';
 import 'core/common/session_controller.dart';
 import 'core/designsystem/designsystem.dart';
+import 'core/storage/theme_mode_controller.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/google_sign_in_service.dart';
 
@@ -28,6 +29,7 @@ class _SmartStudyAppState extends ConsumerState<SmartStudyApp> {
     super.initState();
     Future.microtask(() {
       if (!mounted) return;
+      ref.read(themeModeProvider.notifier).loadSavedThemeMode();
       final authRepo = ref.read(authRepositoryProvider);
       ref
           .read(sessionControllerProvider.notifier)
@@ -38,12 +40,15 @@ class _SmartStudyAppState extends ConsumerState<SmartStudyApp> {
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
+    final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp.router(
       title: 'Smart Study',
       debugShowCheckedModeBanner: false,
       theme: SmartStudyTheme.light,
       darkTheme: SmartStudyTheme.dark,
+      themeMode: themeMode,
+      themeAnimationDuration: Duration.zero,
       routerConfig: router,
     );
   }

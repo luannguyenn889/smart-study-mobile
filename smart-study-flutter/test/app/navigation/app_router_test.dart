@@ -18,6 +18,8 @@ import 'package:smart_study_flutter/features/dashboard/data/dashboard_repository
 import 'package:smart_study_flutter/features/dashboard/navigation/dashboard_routes.dart';
 import 'package:smart_study_flutter/features/documents/data/document_model.dart';
 import 'package:smart_study_flutter/features/documents/data/document_repository.dart';
+import 'package:smart_study_flutter/features/profile/data/profile_models.dart';
+import 'package:smart_study_flutter/features/profile/data/profile_repository.dart';
 import 'package:smart_study_flutter/features/progress/navigation/progress_routes.dart';
 import 'package:smart_study_flutter/features/quiz/data/quiz_models.dart';
 import 'package:smart_study_flutter/features/quiz/data/quiz_repository.dart';
@@ -129,6 +131,36 @@ class _EmptyDashboardRepository implements DashboardRepository {
       const Success<DashboardData>(DashboardData());
 }
 
+class _StubProfileRepository implements ProfileRepository {
+  @override
+  Future<Result<AuthUser>> getCurrentUser() async => Success<AuthUser>(
+        makeTestUser(
+          id: 'user-tv2',
+          email: 'tv2@example.com',
+          fullName: 'Thành viên 2',
+        ),
+      );
+
+  @override
+  Future<Result<ProfileStats>> getStats() async =>
+      const Success<ProfileStats>(ProfileStats());
+
+  @override
+  Future<ProfileSettings> loadSettings() async => const ProfileSettings();
+
+  @override
+  Future<void> saveDailyGoalMinutes(int minutes) async {}
+
+  @override
+  Future<void> saveLanguageCode(String code) async {}
+
+  @override
+  Future<void> saveReminderEnabled(bool enabled) async {}
+
+  @override
+  Future<void> saveReminderTime(String hhmm) async {}
+}
+
 void main() {
   testWidgets(
     'Unauthenticated user trying private routes is redirected to Login',
@@ -144,6 +176,7 @@ void main() {
               .overrideWithValue(FakeGoogleSignInService()),
           dashboardRepositoryProvider
               .overrideWithValue(_EmptyDashboardRepository()),
+          profileRepositoryProvider.overrideWithValue(_StubProfileRepository()),
         ],
       );
       addTearDown(container.dispose);
@@ -202,6 +235,7 @@ void main() {
           quizRepositoryProvider.overrideWithValue(_StubQuizRepository()),
           dashboardRepositoryProvider
               .overrideWithValue(_EmptyDashboardRepository()),
+          profileRepositoryProvider.overrideWithValue(_StubProfileRepository()),
         ],
       );
       addTearDown(container.dispose);
