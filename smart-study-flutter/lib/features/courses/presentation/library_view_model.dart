@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/common/app_error.dart';
 import '../../../core/common/one_shot_event.dart';
 import '../../../core/common/result.dart';
 import '../../../core/common/session_controller.dart';
@@ -92,6 +93,7 @@ class LibraryViewModel extends AutoDisposeNotifier<LibraryUiState> {
       documents: documentResult.dataOrNull ?? state.documents,
       isLoading: false,
       hasLoaded: true,
+      isOffline: courseError is NetworkError || documentError is NetworkError,
       errorMessage: courseError?.message ?? documentError?.message,
       clearError: courseError == null && documentError == null,
     );
@@ -127,6 +129,7 @@ class LibraryViewModel extends AutoDisposeNotifier<LibraryUiState> {
       if (course == null) {
         state = state.copyWith(
           isLoading: false,
+          isOffline: result.errorOrNull is NetworkError,
           errorMessage:
               result.errorOrNull?.message ?? 'Không tìm thấy môn học.',
         );
@@ -155,6 +158,7 @@ class LibraryViewModel extends AutoDisposeNotifier<LibraryUiState> {
     }
     state = state.copyWith(
       isLoading: false,
+      isOffline: result.errorOrNull is NetworkError,
       errorMessage: result.errorOrNull?.message,
       clearError: result.errorOrNull == null,
     );

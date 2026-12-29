@@ -1179,6 +1179,44 @@ class $CachedChatSessionsTable extends CachedChatSessions
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _lastMessagePreviewMeta =
+      const VerificationMeta('lastMessagePreview');
+  @override
+  late final GeneratedColumn<String> lastMessagePreview =
+      GeneratedColumn<String>(
+        'last_message_preview',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _messageCountMeta = const VerificationMeta(
+    'messageCount',
+  );
+  @override
+  late final GeneratedColumn<int> messageCount = GeneratedColumn<int>(
+    'message_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _isPinnedMeta = const VerificationMeta(
+    'isPinned',
+  );
+  @override
+  late final GeneratedColumn<bool> isPinned = GeneratedColumn<bool>(
+    'is_pinned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_pinned" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -1207,6 +1245,9 @@ class $CachedChatSessionsTable extends CachedChatSessions
     userId,
     courseId,
     title,
+    lastMessagePreview,
+    messageCount,
+    isPinned,
     createdAt,
     updatedAt,
   ];
@@ -1249,6 +1290,30 @@ class $CachedChatSessionsTable extends CachedChatSessions
     } else if (isInserting) {
       context.missing(_titleMeta);
     }
+    if (data.containsKey('last_message_preview')) {
+      context.handle(
+        _lastMessagePreviewMeta,
+        lastMessagePreview.isAcceptableOrUnknown(
+          data['last_message_preview']!,
+          _lastMessagePreviewMeta,
+        ),
+      );
+    }
+    if (data.containsKey('message_count')) {
+      context.handle(
+        _messageCountMeta,
+        messageCount.isAcceptableOrUnknown(
+          data['message_count']!,
+          _messageCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_pinned')) {
+      context.handle(
+        _isPinnedMeta,
+        isPinned.isAcceptableOrUnknown(data['is_pinned']!, _isPinnedMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1290,6 +1355,18 @@ class $CachedChatSessionsTable extends CachedChatSessions
         DriftSqlType.string,
         data['${effectivePrefix}title'],
       )!,
+      lastMessagePreview: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_message_preview'],
+      ),
+      messageCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}message_count'],
+      )!,
+      isPinned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_pinned'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -1313,6 +1390,9 @@ class CachedChatSession extends DataClass
   final String userId;
   final String? courseId;
   final String title;
+  final String? lastMessagePreview;
+  final int messageCount;
+  final bool isPinned;
   final int createdAt;
   final int updatedAt;
   const CachedChatSession({
@@ -1320,6 +1400,9 @@ class CachedChatSession extends DataClass
     required this.userId,
     this.courseId,
     required this.title,
+    this.lastMessagePreview,
+    required this.messageCount,
+    required this.isPinned,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -1332,6 +1415,11 @@ class CachedChatSession extends DataClass
       map['course_id'] = Variable<String>(courseId);
     }
     map['title'] = Variable<String>(title);
+    if (!nullToAbsent || lastMessagePreview != null) {
+      map['last_message_preview'] = Variable<String>(lastMessagePreview);
+    }
+    map['message_count'] = Variable<int>(messageCount);
+    map['is_pinned'] = Variable<bool>(isPinned);
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
@@ -1345,6 +1433,11 @@ class CachedChatSession extends DataClass
           ? const Value.absent()
           : Value(courseId),
       title: Value(title),
+      lastMessagePreview: lastMessagePreview == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastMessagePreview),
+      messageCount: Value(messageCount),
+      isPinned: Value(isPinned),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -1360,6 +1453,11 @@ class CachedChatSession extends DataClass
       userId: serializer.fromJson<String>(json['userId']),
       courseId: serializer.fromJson<String?>(json['courseId']),
       title: serializer.fromJson<String>(json['title']),
+      lastMessagePreview: serializer.fromJson<String?>(
+        json['lastMessagePreview'],
+      ),
+      messageCount: serializer.fromJson<int>(json['messageCount']),
+      isPinned: serializer.fromJson<bool>(json['isPinned']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
@@ -1372,6 +1470,9 @@ class CachedChatSession extends DataClass
       'userId': serializer.toJson<String>(userId),
       'courseId': serializer.toJson<String?>(courseId),
       'title': serializer.toJson<String>(title),
+      'lastMessagePreview': serializer.toJson<String?>(lastMessagePreview),
+      'messageCount': serializer.toJson<int>(messageCount),
+      'isPinned': serializer.toJson<bool>(isPinned),
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
@@ -1382,6 +1483,9 @@ class CachedChatSession extends DataClass
     String? userId,
     Value<String?> courseId = const Value.absent(),
     String? title,
+    Value<String?> lastMessagePreview = const Value.absent(),
+    int? messageCount,
+    bool? isPinned,
     int? createdAt,
     int? updatedAt,
   }) => CachedChatSession(
@@ -1389,6 +1493,11 @@ class CachedChatSession extends DataClass
     userId: userId ?? this.userId,
     courseId: courseId.present ? courseId.value : this.courseId,
     title: title ?? this.title,
+    lastMessagePreview: lastMessagePreview.present
+        ? lastMessagePreview.value
+        : this.lastMessagePreview,
+    messageCount: messageCount ?? this.messageCount,
+    isPinned: isPinned ?? this.isPinned,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -1398,6 +1507,13 @@ class CachedChatSession extends DataClass
       userId: data.userId.present ? data.userId.value : this.userId,
       courseId: data.courseId.present ? data.courseId.value : this.courseId,
       title: data.title.present ? data.title.value : this.title,
+      lastMessagePreview: data.lastMessagePreview.present
+          ? data.lastMessagePreview.value
+          : this.lastMessagePreview,
+      messageCount: data.messageCount.present
+          ? data.messageCount.value
+          : this.messageCount,
+      isPinned: data.isPinned.present ? data.isPinned.value : this.isPinned,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -1410,6 +1526,9 @@ class CachedChatSession extends DataClass
           ..write('userId: $userId, ')
           ..write('courseId: $courseId, ')
           ..write('title: $title, ')
+          ..write('lastMessagePreview: $lastMessagePreview, ')
+          ..write('messageCount: $messageCount, ')
+          ..write('isPinned: $isPinned, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1417,8 +1536,17 @@ class CachedChatSession extends DataClass
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, userId, courseId, title, createdAt, updatedAt);
+  int get hashCode => Object.hash(
+    id,
+    userId,
+    courseId,
+    title,
+    lastMessagePreview,
+    messageCount,
+    isPinned,
+    createdAt,
+    updatedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1427,6 +1555,9 @@ class CachedChatSession extends DataClass
           other.userId == this.userId &&
           other.courseId == this.courseId &&
           other.title == this.title &&
+          other.lastMessagePreview == this.lastMessagePreview &&
+          other.messageCount == this.messageCount &&
+          other.isPinned == this.isPinned &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -1436,6 +1567,9 @@ class CachedChatSessionsCompanion extends UpdateCompanion<CachedChatSession> {
   final Value<String> userId;
   final Value<String?> courseId;
   final Value<String> title;
+  final Value<String?> lastMessagePreview;
+  final Value<int> messageCount;
+  final Value<bool> isPinned;
   final Value<int> createdAt;
   final Value<int> updatedAt;
   final Value<int> rowid;
@@ -1444,6 +1578,9 @@ class CachedChatSessionsCompanion extends UpdateCompanion<CachedChatSession> {
     this.userId = const Value.absent(),
     this.courseId = const Value.absent(),
     this.title = const Value.absent(),
+    this.lastMessagePreview = const Value.absent(),
+    this.messageCount = const Value.absent(),
+    this.isPinned = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1453,6 +1590,9 @@ class CachedChatSessionsCompanion extends UpdateCompanion<CachedChatSession> {
     required String userId,
     this.courseId = const Value.absent(),
     required String title,
+    this.lastMessagePreview = const Value.absent(),
+    this.messageCount = const Value.absent(),
+    this.isPinned = const Value.absent(),
     required int createdAt,
     required int updatedAt,
     this.rowid = const Value.absent(),
@@ -1466,6 +1606,9 @@ class CachedChatSessionsCompanion extends UpdateCompanion<CachedChatSession> {
     Expression<String>? userId,
     Expression<String>? courseId,
     Expression<String>? title,
+    Expression<String>? lastMessagePreview,
+    Expression<int>? messageCount,
+    Expression<bool>? isPinned,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
@@ -1475,6 +1618,10 @@ class CachedChatSessionsCompanion extends UpdateCompanion<CachedChatSession> {
       if (userId != null) 'user_id': userId,
       if (courseId != null) 'course_id': courseId,
       if (title != null) 'title': title,
+      if (lastMessagePreview != null)
+        'last_message_preview': lastMessagePreview,
+      if (messageCount != null) 'message_count': messageCount,
+      if (isPinned != null) 'is_pinned': isPinned,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -1486,6 +1633,9 @@ class CachedChatSessionsCompanion extends UpdateCompanion<CachedChatSession> {
     Value<String>? userId,
     Value<String?>? courseId,
     Value<String>? title,
+    Value<String?>? lastMessagePreview,
+    Value<int>? messageCount,
+    Value<bool>? isPinned,
     Value<int>? createdAt,
     Value<int>? updatedAt,
     Value<int>? rowid,
@@ -1495,6 +1645,9 @@ class CachedChatSessionsCompanion extends UpdateCompanion<CachedChatSession> {
       userId: userId ?? this.userId,
       courseId: courseId ?? this.courseId,
       title: title ?? this.title,
+      lastMessagePreview: lastMessagePreview ?? this.lastMessagePreview,
+      messageCount: messageCount ?? this.messageCount,
+      isPinned: isPinned ?? this.isPinned,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -1516,6 +1669,15 @@ class CachedChatSessionsCompanion extends UpdateCompanion<CachedChatSession> {
     if (title.present) {
       map['title'] = Variable<String>(title.value);
     }
+    if (lastMessagePreview.present) {
+      map['last_message_preview'] = Variable<String>(lastMessagePreview.value);
+    }
+    if (messageCount.present) {
+      map['message_count'] = Variable<int>(messageCount.value);
+    }
+    if (isPinned.present) {
+      map['is_pinned'] = Variable<bool>(isPinned.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -1535,8 +1697,287 @@ class CachedChatSessionsCompanion extends UpdateCompanion<CachedChatSession> {
           ..write('userId: $userId, ')
           ..write('courseId: $courseId, ')
           ..write('title: $title, ')
+          ..write('lastMessagePreview: $lastMessagePreview, ')
+          ..write('messageCount: $messageCount, ')
+          ..write('isPinned: $isPinned, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CachedProgressSummariesTable extends CachedProgressSummaries
+    with TableInfo<$CachedProgressSummariesTable, CachedProgressSummary> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CachedProgressSummariesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _summaryJsonMeta = const VerificationMeta(
+    'summaryJson',
+  );
+  @override
+  late final GeneratedColumn<String> summaryJson = GeneratedColumn<String>(
+    'summary_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cachedAtMeta = const VerificationMeta(
+    'cachedAt',
+  );
+  @override
+  late final GeneratedColumn<int> cachedAt = GeneratedColumn<int>(
+    'cached_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [userId, summaryJson, cachedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cached_progress_summaries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CachedProgressSummary> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('summary_json')) {
+      context.handle(
+        _summaryJsonMeta,
+        summaryJson.isAcceptableOrUnknown(
+          data['summary_json']!,
+          _summaryJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_summaryJsonMeta);
+    }
+    if (data.containsKey('cached_at')) {
+      context.handle(
+        _cachedAtMeta,
+        cachedAt.isAcceptableOrUnknown(data['cached_at']!, _cachedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cachedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId};
+  @override
+  CachedProgressSummary map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CachedProgressSummary(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      summaryJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary_json'],
+      )!,
+      cachedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cached_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CachedProgressSummariesTable createAlias(String alias) {
+    return $CachedProgressSummariesTable(attachedDatabase, alias);
+  }
+}
+
+class CachedProgressSummary extends DataClass
+    implements Insertable<CachedProgressSummary> {
+  final String userId;
+  final String summaryJson;
+  final int cachedAt;
+  const CachedProgressSummary({
+    required this.userId,
+    required this.summaryJson,
+    required this.cachedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<String>(userId);
+    map['summary_json'] = Variable<String>(summaryJson);
+    map['cached_at'] = Variable<int>(cachedAt);
+    return map;
+  }
+
+  CachedProgressSummariesCompanion toCompanion(bool nullToAbsent) {
+    return CachedProgressSummariesCompanion(
+      userId: Value(userId),
+      summaryJson: Value(summaryJson),
+      cachedAt: Value(cachedAt),
+    );
+  }
+
+  factory CachedProgressSummary.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CachedProgressSummary(
+      userId: serializer.fromJson<String>(json['userId']),
+      summaryJson: serializer.fromJson<String>(json['summaryJson']),
+      cachedAt: serializer.fromJson<int>(json['cachedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<String>(userId),
+      'summaryJson': serializer.toJson<String>(summaryJson),
+      'cachedAt': serializer.toJson<int>(cachedAt),
+    };
+  }
+
+  CachedProgressSummary copyWith({
+    String? userId,
+    String? summaryJson,
+    int? cachedAt,
+  }) => CachedProgressSummary(
+    userId: userId ?? this.userId,
+    summaryJson: summaryJson ?? this.summaryJson,
+    cachedAt: cachedAt ?? this.cachedAt,
+  );
+  CachedProgressSummary copyWithCompanion(
+    CachedProgressSummariesCompanion data,
+  ) {
+    return CachedProgressSummary(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      summaryJson: data.summaryJson.present
+          ? data.summaryJson.value
+          : this.summaryJson,
+      cachedAt: data.cachedAt.present ? data.cachedAt.value : this.cachedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CachedProgressSummary(')
+          ..write('userId: $userId, ')
+          ..write('summaryJson: $summaryJson, ')
+          ..write('cachedAt: $cachedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(userId, summaryJson, cachedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CachedProgressSummary &&
+          other.userId == this.userId &&
+          other.summaryJson == this.summaryJson &&
+          other.cachedAt == this.cachedAt);
+}
+
+class CachedProgressSummariesCompanion
+    extends UpdateCompanion<CachedProgressSummary> {
+  final Value<String> userId;
+  final Value<String> summaryJson;
+  final Value<int> cachedAt;
+  final Value<int> rowid;
+  const CachedProgressSummariesCompanion({
+    this.userId = const Value.absent(),
+    this.summaryJson = const Value.absent(),
+    this.cachedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CachedProgressSummariesCompanion.insert({
+    required String userId,
+    required String summaryJson,
+    required int cachedAt,
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       summaryJson = Value(summaryJson),
+       cachedAt = Value(cachedAt);
+  static Insertable<CachedProgressSummary> custom({
+    Expression<String>? userId,
+    Expression<String>? summaryJson,
+    Expression<int>? cachedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (summaryJson != null) 'summary_json': summaryJson,
+      if (cachedAt != null) 'cached_at': cachedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CachedProgressSummariesCompanion copyWith({
+    Value<String>? userId,
+    Value<String>? summaryJson,
+    Value<int>? cachedAt,
+    Value<int>? rowid,
+  }) {
+    return CachedProgressSummariesCompanion(
+      userId: userId ?? this.userId,
+      summaryJson: summaryJson ?? this.summaryJson,
+      cachedAt: cachedAt ?? this.cachedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (summaryJson.present) {
+      map['summary_json'] = Variable<String>(summaryJson.value);
+    }
+    if (cachedAt.present) {
+      map['cached_at'] = Variable<int>(cachedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CachedProgressSummariesCompanion(')
+          ..write('userId: $userId, ')
+          ..write('summaryJson: $summaryJson, ')
+          ..write('cachedAt: $cachedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1552,6 +1993,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $CachedChatSessionsTable cachedChatSessions =
       $CachedChatSessionsTable(this);
+  late final $CachedProgressSummariesTable cachedProgressSummaries =
+      $CachedProgressSummariesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1560,6 +2003,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     cachedCourses,
     cachedDocuments,
     cachedChatSessions,
+    cachedProgressSummaries,
   ];
 }
 
@@ -2135,6 +2579,9 @@ typedef $$CachedChatSessionsTableCreateCompanionBuilder =
       required String userId,
       Value<String?> courseId,
       required String title,
+      Value<String?> lastMessagePreview,
+      Value<int> messageCount,
+      Value<bool> isPinned,
       required int createdAt,
       required int updatedAt,
       Value<int> rowid,
@@ -2145,6 +2592,9 @@ typedef $$CachedChatSessionsTableUpdateCompanionBuilder =
       Value<String> userId,
       Value<String?> courseId,
       Value<String> title,
+      Value<String?> lastMessagePreview,
+      Value<int> messageCount,
+      Value<bool> isPinned,
       Value<int> createdAt,
       Value<int> updatedAt,
       Value<int> rowid,
@@ -2176,6 +2626,21 @@ class $$CachedChatSessionsTableFilterComposer
 
   ColumnFilters<String> get title => $composableBuilder(
     column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastMessagePreview => $composableBuilder(
+    column: $table.lastMessagePreview,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get messageCount => $composableBuilder(
+    column: $table.messageCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPinned => $composableBuilder(
+    column: $table.isPinned,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2219,6 +2684,21 @@ class $$CachedChatSessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get lastMessagePreview => $composableBuilder(
+    column: $table.lastMessagePreview,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get messageCount => $composableBuilder(
+    column: $table.messageCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isPinned => $composableBuilder(
+    column: $table.isPinned,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -2250,6 +2730,19 @@ class $$CachedChatSessionsTableAnnotationComposer
 
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get lastMessagePreview => $composableBuilder(
+    column: $table.lastMessagePreview,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get messageCount => $composableBuilder(
+    column: $table.messageCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isPinned =>
+      $composableBuilder(column: $table.isPinned, builder: (column) => column);
 
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -2302,6 +2795,9 @@ class $$CachedChatSessionsTableTableManager
                 Value<String> userId = const Value.absent(),
                 Value<String?> courseId = const Value.absent(),
                 Value<String> title = const Value.absent(),
+                Value<String?> lastMessagePreview = const Value.absent(),
+                Value<int> messageCount = const Value.absent(),
+                Value<bool> isPinned = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -2310,6 +2806,9 @@ class $$CachedChatSessionsTableTableManager
                 userId: userId,
                 courseId: courseId,
                 title: title,
+                lastMessagePreview: lastMessagePreview,
+                messageCount: messageCount,
+                isPinned: isPinned,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -2320,6 +2819,9 @@ class $$CachedChatSessionsTableTableManager
                 required String userId,
                 Value<String?> courseId = const Value.absent(),
                 required String title,
+                Value<String?> lastMessagePreview = const Value.absent(),
+                Value<int> messageCount = const Value.absent(),
+                Value<bool> isPinned = const Value.absent(),
                 required int createdAt,
                 required int updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -2328,6 +2830,9 @@ class $$CachedChatSessionsTableTableManager
                 userId: userId,
                 courseId: courseId,
                 title: title,
+                lastMessagePreview: lastMessagePreview,
+                messageCount: messageCount,
+                isPinned: isPinned,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -2361,6 +2866,189 @@ typedef $$CachedChatSessionsTableProcessedTableManager =
       CachedChatSession,
       PrefetchHooks Function()
     >;
+typedef $$CachedProgressSummariesTableCreateCompanionBuilder =
+    CachedProgressSummariesCompanion Function({
+      required String userId,
+      required String summaryJson,
+      required int cachedAt,
+      Value<int> rowid,
+    });
+typedef $$CachedProgressSummariesTableUpdateCompanionBuilder =
+    CachedProgressSummariesCompanion Function({
+      Value<String> userId,
+      Value<String> summaryJson,
+      Value<int> cachedAt,
+      Value<int> rowid,
+    });
+
+class $$CachedProgressSummariesTableFilterComposer
+    extends Composer<_$AppDatabase, $CachedProgressSummariesTable> {
+  $$CachedProgressSummariesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get summaryJson => $composableBuilder(
+    column: $table.summaryJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cachedAt => $composableBuilder(
+    column: $table.cachedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CachedProgressSummariesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CachedProgressSummariesTable> {
+  $$CachedProgressSummariesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get summaryJson => $composableBuilder(
+    column: $table.summaryJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cachedAt => $composableBuilder(
+    column: $table.cachedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CachedProgressSummariesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CachedProgressSummariesTable> {
+  $$CachedProgressSummariesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get summaryJson => $composableBuilder(
+    column: $table.summaryJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get cachedAt =>
+      $composableBuilder(column: $table.cachedAt, builder: (column) => column);
+}
+
+class $$CachedProgressSummariesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CachedProgressSummariesTable,
+          CachedProgressSummary,
+          $$CachedProgressSummariesTableFilterComposer,
+          $$CachedProgressSummariesTableOrderingComposer,
+          $$CachedProgressSummariesTableAnnotationComposer,
+          $$CachedProgressSummariesTableCreateCompanionBuilder,
+          $$CachedProgressSummariesTableUpdateCompanionBuilder,
+          (
+            CachedProgressSummary,
+            BaseReferences<
+              _$AppDatabase,
+              $CachedProgressSummariesTable,
+              CachedProgressSummary
+            >,
+          ),
+          CachedProgressSummary,
+          PrefetchHooks Function()
+        > {
+  $$CachedProgressSummariesTableTableManager(
+    _$AppDatabase db,
+    $CachedProgressSummariesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CachedProgressSummariesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$CachedProgressSummariesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$CachedProgressSummariesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> userId = const Value.absent(),
+                Value<String> summaryJson = const Value.absent(),
+                Value<int> cachedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CachedProgressSummariesCompanion(
+                userId: userId,
+                summaryJson: summaryJson,
+                cachedAt: cachedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String userId,
+                required String summaryJson,
+                required int cachedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CachedProgressSummariesCompanion.insert(
+                userId: userId,
+                summaryJson: summaryJson,
+                cachedAt: cachedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CachedProgressSummariesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CachedProgressSummariesTable,
+      CachedProgressSummary,
+      $$CachedProgressSummariesTableFilterComposer,
+      $$CachedProgressSummariesTableOrderingComposer,
+      $$CachedProgressSummariesTableAnnotationComposer,
+      $$CachedProgressSummariesTableCreateCompanionBuilder,
+      $$CachedProgressSummariesTableUpdateCompanionBuilder,
+      (
+        CachedProgressSummary,
+        BaseReferences<
+          _$AppDatabase,
+          $CachedProgressSummariesTable,
+          CachedProgressSummary
+        >,
+      ),
+      CachedProgressSummary,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2371,4 +3059,9 @@ class $AppDatabaseManager {
       $$CachedDocumentsTableTableManager(_db, _db.cachedDocuments);
   $$CachedChatSessionsTableTableManager get cachedChatSessions =>
       $$CachedChatSessionsTableTableManager(_db, _db.cachedChatSessions);
+  $$CachedProgressSummariesTableTableManager get cachedProgressSummaries =>
+      $$CachedProgressSummariesTableTableManager(
+        _db,
+        _db.cachedProgressSummaries,
+      );
 }

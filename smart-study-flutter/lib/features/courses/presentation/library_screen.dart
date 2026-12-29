@@ -134,7 +134,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       onRetry: () => viewModel.retryStatus(document.id),
                     ),
                   ),
-            if (state.errorMessage != null)
+            if (state.isOffline)
+              const _OfflineNotice(
+                message:
+                    'Không có kết nối mạng. Dữ liệu đã lưu vẫn được giữ nguyên; '
+                    'kéo xuống để thử lại.',
+              ),
+            if (state.errorMessage != null && !state.isOffline)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: _RetryError(
@@ -796,6 +802,33 @@ class _RetryError extends StatelessWidget {
         tooltip: 'Thử lại',
         onPressed: onRetry,
         icon: const Icon(Icons.refresh_rounded),
+      ),
+    ),
+  );
+}
+
+class _OfflineNotice extends StatelessWidget {
+  const _OfflineNotice({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(Icons.cloud_off_outlined),
+            const SizedBox(width: 8),
+            Expanded(child: Text(message)),
+          ],
+        ),
       ),
     ),
   );

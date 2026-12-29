@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_study_flutter/core/common/app_error.dart';
 import 'package:smart_study_flutter/core/common/result.dart';
 import 'package:smart_study_flutter/core/common/session_controller.dart';
 import 'package:smart_study_flutter/core/common/session_state.dart';
@@ -29,14 +30,21 @@ class _AuthenticatedSessionController extends SessionController {
 class _FakeCourseRepository implements CourseRepository {
   final List<CourseModel> _courses = <CourseModel>[];
   int _nextId = 1;
+  bool offline = false;
 
   @override
   Future<List<CourseModel>> readCached(String userId) async =>
       List<CourseModel>.from(_courses);
 
   @override
-  Future<Result<List<CourseModel>>> refresh(String userId) async =>
-      Success<List<CourseModel>>(List<CourseModel>.from(_courses));
+  Future<Result<List<CourseModel>>> refresh(String userId) async {
+    if (offline) {
+      return const Failure<List<CourseModel>>(
+        NetworkError(message: 'No network.'),
+      );
+    }
+    return Success<List<CourseModel>>(List<CourseModel>.from(_courses));
+  }
 
   @override
   Future<Result<CourseModel>> save({
@@ -70,6 +78,8 @@ class _FakeCourseRepository implements CourseRepository {
 }
 
 class _FakeDocumentRepository implements DocumentRepository {
+  bool offline = false;
+
   @override
   Future<List<DocumentModel>> readCached(
     String userId, {
@@ -80,7 +90,14 @@ class _FakeDocumentRepository implements DocumentRepository {
   Future<Result<List<DocumentModel>>> refresh(
     String userId, {
     String? courseId,
-  }) async => const Success<List<DocumentModel>>(<DocumentModel>[]);
+  }) async {
+    if (offline) {
+      return const Failure<List<DocumentModel>>(
+        NetworkError(message: 'No network.'),
+      );
+    }
+    return const Success<List<DocumentModel>>(<DocumentModel>[]);
+  }
 
   @override
   Future<Result<DocumentModel>> upload({
@@ -110,6 +127,7 @@ Future<void> _pumpLibraryScreen(
   Brightness brightness = Brightness.light,
   Size surfaceSize = const Size(360, 800),
   double textScale = 1.0,
+  bool offline = false,
 }) async {
   tester.view.physicalSize = surfaceSize;
   tester.view.devicePixelRatio = 1.0;
@@ -117,14 +135,16 @@ Future<void> _pumpLibraryScreen(
   addTearDown(tester.view.resetDevicePixelRatio);
 
   final user = makeTestUser();
+  final courseRepository = _FakeCourseRepository()..offline = offline;
+  final documentRepository = _FakeDocumentRepository()..offline = offline;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         sessionControllerProvider.overrideWith(
           () => _AuthenticatedSessionController(user),
         ),
-        courseRepositoryProvider.overrideWithValue(_FakeCourseRepository()),
-        documentRepositoryProvider.overrideWithValue(_FakeDocumentRepository()),
+        courseRepositoryProvider.overrideWithValue(courseRepository),
+        documentRepositoryProvider.overrideWithValue(documentRepository),
       ],
       child: MaterialApp(
         theme: buildSmartStudyTestTheme(brightness),
@@ -142,6 +162,13 @@ Future<void> _pumpLibraryScreen(
 }
 
 void main() {
+  testWidgets('shows a subtle offline notice after refresh fails', (tester) async {
+    await _pumpLibraryScreen(tester, offline: true);
+
+    expect(find.textContaining('Không có kết nối mạng.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('tạo môn học mới không gây lỗi dispose/unmount khi đóng dialog', (
     tester,
   ) async {

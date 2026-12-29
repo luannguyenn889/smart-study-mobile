@@ -25,6 +25,8 @@ abstract interface class ChatSessionCache {
   Future<bool> togglePinnedSession(String userId, String sessionId);
 
   Future<void> clearUserData(String userId);
+
+  Future<void> clearAllData();
 }
 
 /// Triển khai chính thức nối bảng `CachedChatSessions` trong `AppDatabase` (Drift DAO của TV3).
@@ -166,6 +168,21 @@ class DriftChatSessionCache implements ChatSessionCache {
       // Ignore SharedPreferences failure if unavailable.
     }
   }
+
+  @override
+  Future<void> clearAllData() async {
+    await _database.delete(_database.cachedChatSessions).go();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final keys = prefs
+          .getKeys()
+          .where((key) => key.startsWith(_pinnedPrefix))
+          .toList(growable: false);
+      await Future.wait<bool>(keys.map(prefs.remove));
+    } catch (_) {
+      // Ignore SharedPreferences failure if unavailable.
+    }
+  }
 }
 
 /// Bản cache dự phòng qua `SharedPreferences` (giữ lại cho tương thích ngược trong test).
@@ -283,6 +300,18 @@ class SharedPrefsChatSessionCache implements ChatSessionCache {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyFor(userId));
     await prefs.remove(_pinnedKeyFor(userId));
+  }
+
+  @override
+  Future<void> clearAllData() async {
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs
+        .getKeys()
+        .where(
+          (key) => key.startsWith(_keyPrefix) || key.startsWith(_pinnedPrefix),
+        )
+        .toList(growable: false);
+    await Future.wait<bool>(keys.map(prefs.remove));
   }
 }
 

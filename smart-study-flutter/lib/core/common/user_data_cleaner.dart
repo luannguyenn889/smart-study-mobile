@@ -6,13 +6,21 @@ import '../storage/user_scoped_pdf_cache.dart';
 
 /// Interface for wiping user-scoped local cache on logout or session expiry.
 abstract interface class UserDataCleaner {
+  Future<void> clearUserCache(String userId);
+  Future<void> clearAllCache();
   Future<void> clearUserData(String userId);
   Future<void> clearAllPdfCaches();
 }
 
-/// Default no-op cleaner until the local database implementation overrides it.
+/// No-op implementation for disabled cache cleanup.
 class NoOpUserDataCleaner implements UserDataCleaner {
   const NoOpUserDataCleaner();
+
+  @override
+  Future<void> clearUserCache(String userId) async {}
+
+  @override
+  Future<void> clearAllCache() async {}
 
   @override
   Future<void> clearUserData(String userId) async {}
@@ -28,12 +36,23 @@ class DatabaseUserDataCleaner implements UserDataCleaner {
   final UserScopedPdfCache _pdfCache;
 
   @override
-  Future<void> clearUserData(String userId) async {
+  Future<void> clearUserCache(String userId) async {
     await Future.wait<void>([
-      _database.clearUserData(userId),
+      _database.clearUserCache(userId),
       _pdfCache.clearUserCache(userId),
     ]);
   }
+
+  @override
+  Future<void> clearAllCache() async {
+    await Future.wait<void>([
+      _database.clearAllCache(),
+      _pdfCache.clearAllCaches(),
+    ]);
+  }
+
+  @override
+  Future<void> clearUserData(String userId) => clearUserCache(userId);
 
   @override
   Future<void> clearAllPdfCaches() => _pdfCache.clearAllCaches();
@@ -45,9 +64,16 @@ class CompositeUserDataCleaner implements UserDataCleaner {
   final List<UserDataCleaner> _cleaners;
 
   @override
-  Future<void> clearUserData(String userId) => Future.wait<void>(
-    _cleaners.map((cleaner) => cleaner.clearUserData(userId)),
+  Future<void> clearUserCache(String userId) => Future.wait<void>(
+    _cleaners.map((cleaner) => cleaner.clearUserCache(userId)),
   );
+
+  @override
+  Future<void> clearAllCache() =>
+      Future.wait<void>(_cleaners.map((cleaner) => cleaner.clearAllCache()));
+
+  @override
+  Future<void> clearUserData(String userId) => clearUserCache(userId);
 
   @override
   Future<void> clearAllPdfCaches() => Future.wait<void>(
@@ -61,7 +87,13 @@ class _ChatSessionCleanerAdapter implements UserDataCleaner {
   final ChatSessionCache _cache;
 
   @override
-  Future<void> clearUserData(String userId) => _cache.clearUserData(userId);
+  Future<void> clearUserCache(String userId) => _cache.clearUserData(userId);
+
+  @override
+  Future<void> clearAllCache() => _cache.clearAllData();
+
+  @override
+  Future<void> clearUserData(String userId) => clearUserCache(userId);
 
   @override
   Future<void> clearAllPdfCaches() async {}

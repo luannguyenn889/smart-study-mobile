@@ -20,6 +20,12 @@ class _InMemoryChatSessionCache implements ChatSessionCache {
   }
 
   @override
+  Future<void> clearAllData() async {
+    store.clear();
+    pinnedStore.clear();
+  }
+
+  @override
   Future<List<ChatSessionModel>> readSessions(
     String userId, {
     String? courseId,
