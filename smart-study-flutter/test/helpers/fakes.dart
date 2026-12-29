@@ -63,7 +63,16 @@ class FakePreferencesStorage implements PreferencesStorage {
 class FakeUserDataCleaner implements UserDataCleaner {
   final List<String> clearedUserIds = <String>[];
   int clearAllPdfCachesCalls = 0;
+  int clearAllCacheCalls = 0;
   Future<void> Function(String userId)? onClearUserData;
+
+  @override
+  Future<void> clearUserCache(String userId) => clearUserData(userId);
+
+  @override
+  Future<void> clearAllCache() async {
+    clearAllCacheCalls++;
+  }
 
   @override
   Future<void> clearUserData(String userId) async {

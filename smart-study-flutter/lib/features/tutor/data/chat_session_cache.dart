@@ -23,10 +23,12 @@ abstract interface class ChatSessionCache {
   Future<bool> togglePinnedSession(String userId, String sessionId);
 
   Future<void> clearUserData(String userId);
+
+  Future<void> clearAllData();
 }
 
-/// Lưu cache `chat_sessions` tạm thời qua `SharedPreferences` (không đụng
-/// `app_database.dart` của TV3), sẵn sàng thay bằng Drift DAO khi TV3 bàn giao.
+/// Lưu cache phiên chat hiện tại bằng `SharedPreferences`.
+/// Drift DAO cho phiên chat được cung cấp từ `core/database/app_database.dart`.
 class SharedPrefsChatSessionCache implements ChatSessionCache {
   const SharedPrefsChatSessionCache();
 
@@ -137,6 +139,18 @@ class SharedPrefsChatSessionCache implements ChatSessionCache {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyFor(userId));
     await prefs.remove(_pinnedKeyFor(userId));
+  }
+
+  @override
+  Future<void> clearAllData() async {
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs
+        .getKeys()
+        .where(
+          (key) => key.startsWith(_keyPrefix) || key.startsWith(_pinnedPrefix),
+        )
+        .toList(growable: false);
+    await Future.wait<bool>(keys.map(prefs.remove));
   }
 }
 

@@ -76,7 +76,11 @@ class DocumentRepositoryImpl implements DocumentRepository {
     try {
       final documents = await _api.list(courseId: courseId);
       final owned = documents
-          .where((document) => document.userId == userId)
+          .where(
+            (document) =>
+                document.userId == userId &&
+                (courseId == null || document.courseId == courseId),
+          )
           .toList(growable: false);
       await _db.replaceDocumentsForUser(
         userId,

@@ -71,7 +71,7 @@ class SessionController extends Notifier<SessionState> {
         status: SessionStatus.unauthenticated,
         sessionGeneration: state.sessionGeneration + 1,
       );
-      await ref.read(userDataCleanerProvider).clearUserData(previousUserId);
+      await ref.read(userDataCleanerProvider).clearUserCache(previousUserId);
     }
     if (attempt != _authenticationAttempt) return;
 
@@ -107,7 +107,7 @@ class SessionController extends Notifier<SessionState> {
     } catch (_) {}
 
     if (previousUserId != null && previousUserId.isNotEmpty) {
-      await userDataCleaner.clearUserData(previousUserId);
+      await userDataCleaner.clearUserCache(previousUserId);
     }
   }
 

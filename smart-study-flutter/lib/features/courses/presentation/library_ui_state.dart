@@ -17,6 +17,7 @@ class LibraryUiState {
     this.isSavingCourse = false,
     this.isUploading = false,
     this.hasLoaded = false,
+    this.isOffline = false,
     this.errorMessage,
   });
 
@@ -29,6 +30,7 @@ class LibraryUiState {
   final bool isSavingCourse;
   final bool isUploading;
   final bool hasLoaded;
+  final bool isOffline;
   final String? errorMessage;
 
   List<CourseModel> get filteredCourses {
@@ -74,6 +76,7 @@ class LibraryUiState {
     bool? isSavingCourse,
     bool? isUploading,
     bool? hasLoaded,
+    bool? isOffline,
     String? errorMessage,
     bool clearError = false,
   }) => LibraryUiState(
@@ -88,6 +91,7 @@ class LibraryUiState {
     isSavingCourse: isSavingCourse ?? this.isSavingCourse,
     isUploading: isUploading ?? this.isUploading,
     hasLoaded: hasLoaded ?? this.hasLoaded,
+    isOffline: isOffline ?? this.isOffline,
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
   );
 }

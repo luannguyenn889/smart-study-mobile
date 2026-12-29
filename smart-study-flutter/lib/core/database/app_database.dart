@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,6 +41,9 @@ class CachedChatSessions extends Table {
   TextColumn get userId => text()();
   TextColumn get courseId => text().nullable()();
   TextColumn get title => text()();
+  TextColumn get lastMessagePreview => text().nullable()();
+  IntColumn get messageCount => integer().withDefault(const Constant(0))();
+  BoolColumn get isPinned => boolean().withDefault(const Constant(false))();
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
 
@@ -46,12 +51,28 @@ class CachedChatSessions extends Table {
   Set<Column<Object>> get primaryKey => {userId, id};
 }
 
-@DriftDatabase(tables: [CachedCourses, CachedDocuments, CachedChatSessions])
+class CachedProgressSummaries extends Table {
+  TextColumn get userId => text()();
+  TextColumn get summaryJson => text()();
+  IntColumn get cachedAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {userId};
+}
+
+@DriftDatabase(
+  tables: [
+    CachedCourses,
+    CachedDocuments,
+    CachedChatSessions,
+    CachedProgressSummaries,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -61,6 +82,23 @@ class AppDatabase extends _$AppDatabase {
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
         await migrator.createTable(cachedChatSessions);
+      }
+      if (from >= 2 && from < 3) {
+        await migrator.addColumn(
+          cachedChatSessions,
+          cachedChatSessions.lastMessagePreview,
+        );
+        await migrator.addColumn(
+          cachedChatSessions,
+          cachedChatSessions.messageCount,
+        );
+        await migrator.addColumn(
+          cachedChatSessions,
+          cachedChatSessions.isPinned,
+        );
+      }
+      if (from < 3) {
+        await migrator.createTable(cachedProgressSummaries);
       }
     },
   );
@@ -81,6 +119,13 @@ class AppDatabase extends _$AppDatabase {
     String userId,
     List<CachedCoursesCompanion> rows,
   ) async {
+    if (rows.any((row) => !row.userId.present || row.userId.value != userId)) {
+      throw ArgumentError.value(
+        rows,
+        'rows',
+        'Every cached course must belong to userId.',
+      );
+    }
     await transaction(() async {
       await (delete(
         cachedCourses,
@@ -133,6 +178,19 @@ class AppDatabase extends _$AppDatabase {
     List<CachedDocumentsCompanion> rows, {
     String? courseId,
   }) async {
+    if (rows.any(
+      (row) =>
+          !row.userId.present ||
+          row.userId.value != userId ||
+          (courseId != null &&
+              (!row.courseId.present || row.courseId.value != courseId)),
+    )) {
+      throw ArgumentError.value(
+        rows,
+        'rows',
+        'Every cached document must match the requested user and course.',
+      );
+    }
     await transaction(() async {
       final query = delete(cachedDocuments)
         ..where((row) => row.userId.equals(userId));
@@ -181,6 +239,19 @@ class AppDatabase extends _$AppDatabase {
     List<CachedChatSessionsCompanion> rows, {
     String? courseId,
   }) async {
+    if (rows.any(
+      (row) =>
+          !row.userId.present ||
+          row.userId.value != userId ||
+          (courseId != null &&
+              (!row.courseId.present || row.courseId.value != courseId)),
+    )) {
+      throw ArgumentError.value(
+        rows,
+        'rows',
+        'Every cached chat session must match the requested user and course.',
+      );
+    }
     await transaction(() async {
       final query = delete(cachedChatSessions)
         ..where((row) => row.userId.equals(userId));
@@ -205,7 +276,38 @@ class AppDatabase extends _$AppDatabase {
         .go();
   }
 
-  Future<void> clearUserData(String userId) async {
+  Future<Map<String, dynamic>?> progressSummaryForUser(String userId) async {
+    final row = await (select(
+      cachedProgressSummaries,
+    )..where((summary) => summary.userId.equals(userId))).getSingleOrNull();
+    if (row == null) return null;
+    final decoded = jsonDecode(row.summaryJson);
+    if (decoded is! Map) {
+      throw const FormatException('Cached progress summary must be an object.');
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
+  Future<void> saveProgressSummary(
+    String userId,
+    Map<String, dynamic> summary,
+  ) {
+    return into(cachedProgressSummaries).insertOnConflictUpdate(
+      CachedProgressSummariesCompanion.insert(
+        userId: userId,
+        summaryJson: jsonEncode(summary),
+        cachedAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+  }
+
+  Future<void> deleteProgressSummary(String userId) {
+    return (delete(
+      cachedProgressSummaries,
+    )..where((row) => row.userId.equals(userId))).go();
+  }
+
+  Future<void> clearUserCache(String userId) async {
     await transaction(() async {
       await (delete(
         cachedChatSessions,
@@ -216,6 +318,20 @@ class AppDatabase extends _$AppDatabase {
       await (delete(
         cachedCourses,
       )..where((row) => row.userId.equals(userId))).go();
+      await (delete(
+        cachedProgressSummaries,
+      )..where((row) => row.userId.equals(userId))).go();
+    });
+  }
+
+  Future<void> clearUserData(String userId) => clearUserCache(userId);
+
+  Future<void> clearAllCache() async {
+    await transaction(() async {
+      await delete(cachedChatSessions).go();
+      await delete(cachedDocuments).go();
+      await delete(cachedCourses).go();
+      await delete(cachedProgressSummaries).go();
     });
   }
 }
